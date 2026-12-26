@@ -1987,7 +1987,7 @@ export function ufficio(q, ora, vista = {}) {
     ${vuoteHtml}
     ${vuote.length ? '' : comeSiLegge(help)}`
   }
-  const stanze = stanzePerRamo(q, piene).map((p) => ({ nome: p.nome, parent: p.parent || '', ramo: p.ramo || '', daStanza: p.daStanza || p.nome, schede: p.schede.length, agenti: p.agenti.map((a) => ({ ...a, chiave: chiaveAgente(a, p.daStanza || p.nome) })) })).sort((x, y) => postoStanza(x.parent || x.nome) - postoStanza(y.parent || y.nome) || (x.parent || x.nome).localeCompare(y.parent || y.nome) || x.nome.localeCompare(y.nome))
+  const stanze = piene.map((p) => ({ nome: p.nome, daStanza: p.daStanza || p.nome, schede: p.schede.length, agenti: p.agenti.map((a) => ({ ...a, chiave: chiaveAgente(a, p.daStanza || p.nome) })) })).sort((x, y) => postoStanza(x.nome) - postoStanza(y.nome) || x.nome.localeCompare(y.nome))
   // Chi è appena uscito resta un attimo nella sua stanza, per andarsene con la sua animazione.
   for (const u of vista.partiti || []) {
     const stanza = stanze.find((x) => x.daStanza === u.progetto)
@@ -2050,25 +2050,6 @@ const postoStanza = (nome) => {
   return i < 0 ? ordine.length : i
 }
 const SVEGLIO = (a) => a.stato === 'al lavoro' || a.stato === 'aspetta te' || a.stato === 'errore'
-/** Divide una stanza per branch quando il quadro conosce più worktree dello stesso progetto. */
-function stanzePerRamo(q, progetti) {
-  const schede = q.schede || []
-  const ramoDi = (a, p) => {
-    const base = p.daStanza || p.nome
-    const s = schede.find((x) => x.progetto === base && ((a.cartella && x.percorso === a.cartella) || (a.scheda && x.nome === a.scheda)))
-    return s?.ramo || ''
-  }
-  return progetti.flatMap((p) => {
-    const gruppi = new Map()
-    for (const a of p.agenti) {
-      const ramo = ramoDi(a, p) || 'workspace'
-      if (!gruppi.has(ramo)) gruppi.set(ramo, [])
-      gruppi.get(ramo).push(a)
-    }
-    if (gruppi.size < 2 || ![...gruppi.keys()].some((x) => x !== 'workspace')) return [p]
-    return [...gruppi].map(([ramo, agenti]) => ({ ...p, nome: ramo, parent: p.nome, ramo, agenti }))
-  })
-}
 /** Un posto alla scrivania; è più alto se sotto i nomi c'è il numero del contesto. */
 const POSTO = { w: 50, h: 58, hCtx: 66, lato: 26 }, DIVANO = { w: 21, lato: 17 }
 
@@ -2082,7 +2063,6 @@ export function pianta(stanze, largo) {
   const w = (W - spazio * (colonne + 1)) / colonne
   const perRiga = Math.max(1, Math.floor((w - 10) / POSTO.w)), perDivano = Math.max(1, Math.floor((w - 10) / DIVANO.w))
   const alte = Array.from({ length: colonne }, () => spazio)
-  let gruppoPadre = '', gruppoColonna = -1
   const altoPosto = CTX.nelleStanze(stanze) ? POSTO.hCtx : POSTO.h
   const messe = stanze.map((st) => {
     // Chi è nella sandbox sta sempre a una scrivania: sta eseguendo qualcosa, comunque lo veda il Motore.
@@ -2092,17 +2072,15 @@ export function pianta(stanze, largo) {
     // Nella stanza recintata, sotto, una riga per ogni prova appena finita.
     const scritte = st.recinto ? (st.finite || []).length : 0
     const h = 22 + righe * altoPosto + (righe && sedute ? 7 : 0) + sedute * DIVANO.w + scritte * 13 + 8
-    const c = st.parent && st.parent === gruppoPadre && gruppoColonna >= 0 ? gruppoColonna : alte.indexOf(Math.min(...alte))
+    const c = alte.indexOf(Math.min(...alte))
     const x = spazio + c * (w + spazio), y = alte[c]
-    gruppoPadre = st.parent || ''
-    gruppoColonna = st.parent ? c : -1
     alte[c] += h + spazio
     const yDivano = y + 22 + righe * altoPosto + (righe && sedute ? 7 : 0)
     const posti = [
       ...svegli.map((a, i) => ({ a, seduto: true, lato: POSTO.lato, sx: x + 5 + (i % perRiga) * POSTO.w, sy: y + 22 + Math.floor(i / perRiga) * altoPosto })).map((p) => ({ ...p, x: p.sx + (POSTO.w - POSTO.lato) / 2, y: p.sy + 16 })),
       ...quieti.map((a, i) => ({ a, seduto: false, lato: DIVANO.lato, sx: x + 5 + (i % perDivano) * DIVANO.w, sy: yDivano + Math.floor(i / perDivano) * DIVANO.w })).map((p) => ({ ...p, x: p.sx + 2, y: p.sy + 2 }))
     ]
-    return { nome: st.nome, parent: st.parent || '', ramo: st.ramo || '', schede: st.schede, x, y, w, h, yDivano: sedute ? yDivano : null, righeDivano: sedute, posti, ...(st.recinto ? { recinto: true, vive: st.vive || [], finite: st.finite || [], yScritte: yDivano + sedute * DIVANO.w + 9 } : {}) }
+    return { nome: st.nome, schede: st.schede, x, y, w, h, yDivano: sedute ? yDivano : null, righeDivano: sedute, posti, ...(st.recinto ? { recinto: true, vive: st.vive || [], finite: st.finite || [], yScritte: yDivano + sedute * DIVANO.w + 9 } : {}) }
   })
   return { W, H: Math.max(...alte), stanze: messe }
 }
@@ -2215,8 +2193,7 @@ function mappa(stanze, largo, dati) {
     n -= pi.stanze.slice(0, n).filter((x) => x.recinto).length
     const porta = st.x + st.w / 2
     const divano = st.yDivano === null ? '' : `<rect class="divano" x="${st.x + 3}" y="${st.yDivano - 1}" width="${st.w - 6}" height="${st.righeDivano * DIVANO.w + 3}"/>`
-    const titolo = st.ramo ? st.ramo : `${nn(n)} ${st.nome}`
-    return `<g class="stanza-m${st.ramo ? ' ramo' : ''}${st.posti.some((p) => SVEGLIO(p.a)) ? ' viva' : ''}" data-stanza="${e(st.nome)}"><rect class="muro" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/><rect class="pavimento" x="${st.x + 1}" y="${st.y + 1}" width="${st.w - 2}" height="${st.h - 2}" fill="url(#pav-${id})"/><path class="porta" d="M${porta - 9} ${st.y + st.h} H${porta + 9}"/>${divano}<text class="nome-stanza" x="${st.x + 6}" y="${st.y + 13}">${e(tronca(titolo, Math.floor((st.w - 30) / 6.9)))}</text><text class="conta-stanza" x="${st.x + st.w - 6}" y="${st.y + 13}" text-anchor="end">${st.posti.filter((p) => !p.a.esce).length}</text></g>`
+    return `<g class="stanza-m${st.posti.some((p) => SVEGLIO(p.a)) ? ' viva' : ''}" data-stanza="${e(st.nome)}"><rect class="muro" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/><rect class="pavimento" x="${st.x + 1}" y="${st.y + 1}" width="${st.w - 2}" height="${st.h - 2}" fill="url(#pav-${id})"/><path class="porta" d="M${porta - 9} ${st.y + st.h} H${porta + 9}"/>${divano}<text class="nome-stanza" x="${st.x + 6}" y="${st.y + 13}">${e(tronca(`${nn(n)} ${st.nome}`, Math.floor((st.w - 30) / 6.9)))}</text><text class="conta-stanza" x="${st.x + st.w - 6}" y="${st.y + 13}" text-anchor="end">${st.posti.filter((p) => !p.a.esce).length}</text></g>`
   }
   // La stanza recintata: muro e, dentro, la rete tratteggiata; niente porta. Il lampo rosso è un rettangolo
   // che si accende e si spegne (solo opacità). Tutta la stanza si preme: apre la prova.
@@ -2229,12 +2206,7 @@ function mappa(stanze, largo, dati) {
   const tutti = pi.stanze.flatMap((st) => st.posti.map((p) => avatar(p, st, id, dati)))
   const vivi = pi.stanze.flatMap((st) => st.posti.map((p) => avatarVivo(p, dati))).join('')
   const quanti = pi.stanze.reduce((n, st) => n + st.posti.filter((p) => !p.a.esce).length, 0)
-  const shells = [...new Set(pi.stanze.map((st) => st.parent).filter(Boolean))].map((parent) => {
-    const rooms = pi.stanze.filter((st) => st.parent === parent), left = Math.min(...rooms.map((st) => st.x)) - 4, top = Math.min(...rooms.map((st) => st.y)) - 5
-    const right = Math.max(...rooms.map((st) => st.x + st.w)) + 4, bottom = Math.max(...rooms.map((st) => st.y + st.h)) + 4
-    return `<g class="progetto-shell" aria-hidden="true"><rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"/><text x="${left + 5}" y="${top - 2}">${e(tronca(parent, Math.floor((right - left - 10) / 6.9)))}</text></g>`
-  }).join('')
-  return `<svg class="${largo ? 'largo' : 'stretto'}" viewBox="0 0 ${pi.W} ${pi.H}" role="group" aria-label="${e(T.ufficio.mapAria(plurale(pi.stanze.length, ...T.n.room), plurale(quanti, ...T.n.agent)))}"><defs><pattern id="pav-${id}" width="8" height="8" patternUnits="userSpaceOnUse"><rect class="punto-p" x="3.5" y="3.5" width="1" height="1"/></pattern></defs>${shells}${pi.stanze.map(stanza).join('')}${impulsi}${tutti.join('')}</svg><div class="strato sopra ${largo ? 'largo' : 'stretto'}" data-g="w:${pi.W}" aria-hidden="true">${luci}${vivi}</div>`
+  return `<svg class="${largo ? 'largo' : 'stretto'}" viewBox="0 0 ${pi.W} ${pi.H}" role="group" aria-label="${e(T.ufficio.mapAria(plurale(pi.stanze.length, ...T.n.room), plurale(quanti, ...T.n.agent)))}"><defs><pattern id="pav-${id}" width="8" height="8" patternUnits="userSpaceOnUse"><rect class="punto-p" x="3.5" y="3.5" width="1" height="1"/></pattern></defs>${pi.stanze.map(stanza).join('')}${impulsi}${tutti.join('')}</svg><div class="strato sopra ${largo ? 'largo' : 'stretto'}" data-g="w:${pi.W}" aria-hidden="true">${luci}${vivi}</div>`
 }
 
 /** La scheda dell'avatar scelto: chi è, cosa sta facendo, le sue statistiche, e il tasto per andare da lui. */

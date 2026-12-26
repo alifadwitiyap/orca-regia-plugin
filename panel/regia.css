@@ -707,10 +707,6 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .mappa > .largo { display: none; }
 .stanza-m .muro { fill: var(--pan); stroke: var(--riga); stroke-width: 1.5; }
 .stanza-m.viva .muro { stroke: var(--menta2); }
-.stanza-m.ramo .muro { stroke: color-mix(in srgb, var(--blu) 62%, var(--riga)); }
-.stanza-m.ramo .nome-stanza { fill: var(--blu); }
-.progetto-shell rect { fill: color-mix(in srgb, var(--menta) 3%, transparent); stroke: var(--menta2); stroke-width: 1.4; stroke-dasharray: 4 3; }
-.progetto-shell text { font: 700 9px var(--mono); fill: var(--menta); letter-spacing: 0.08em; text-transform: uppercase; }
 .stanza-m .pavimento { stroke: none; pointer-events: none; }
 .punto-p { fill: var(--riga2); }
 .stanza-m .porta { stroke: var(--sup); stroke-width: 3; fill: none; }
