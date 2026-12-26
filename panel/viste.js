@@ -1918,7 +1918,7 @@ function scrivania(a, ora, n = 0, fotoBot = new Map(), q = null, prove = null) {
   const relazione = q?.relazioni?.get(a.chiave)
   const relazioneHtml = relazione ? `<span class="relazione">${relazione.supervisor ? `${e(T.ufficio.supervisor)}: ${e(relazione.supervisor)}` : ''}${relazione.workers?.length ? `${relazione.supervisor ? ' · ' : ''}${e(T.ufficio.workers)}: ${relazione.workers.map(e).join(', ')}` : ''}</span>` : ''
   const fa = a.stato === 'aspetta te' && a.domanda ? a.domanda : a.dettaglio
-  return `<li><button type="button" class="scrivania carta c-${k} ${k}${viva ? ' viva' : ' ferma'}${a.insieme ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}"${apri({ percorso: a.cartella, terminale: a.terminale, server: a.server })}>
+  return `<li class="${relazione?.supervisor ? 'worker-node' : 'supervisor-node'}"><button type="button" class="scrivania carta c-${k} ${k}${viva ? ' viva' : ' ferma'}${a.insieme ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}"${apri({ percorso: a.cartella, terminale: a.terminale, server: a.server })}>
     <span class="tag">${nn(n)} ${e(tipo)}${peran ? ` · ${e(peran)}` : a.ruolo ? ` · ${e(a.ruolo)}` : ''}</span>
     <span class="chi">${ritratto({ nome: a.nome, bot: a.bot, ...fotoBot.get(a.nome.toLowerCase()), ...cartDi(a, q), sbx: prove, ctx: ctxDi(a) })}
       <span class="nome taglia">${suServer(a)}${e(nomeBreve(a))}</span>${numeroCtx(a)}
@@ -1971,13 +1971,18 @@ export function ufficio(q, ora, vista = {}) {
     }
   }
   q = { ...q, relazioni }
+  const agentiConAlbero = (agenti) => {
+    const radici = agenti.filter((a) => !relazioni.get(a.chiave)?.supervisor)
+    const figli = (a) => agenti.filter((x) => relazioni.get(x.chiave)?.supervisor === a.nome)
+    return radici.flatMap((a) => [a, ...figli(a)]).concat(agenti.filter((a) => !radici.includes(a) && !agenti.some((x) => figli(x).includes(a))))
+  }
   const help = `${nota} ${T.ufficio.clickDesk}`
   const vuoteHtml = vuote.length
     ? `<details class="vuote-dropdown"><summary>${T.ufficio.emptyRooms} <small class="num">${vuote.length}</small></summary><div class="vuote">${vuote.map((p) => `<span class="etichetta">${e(p.nome)} · ${plurale(p.schede.length, ...T.n.tab)}</span>`).join('')}</div>${comeSiLegge(help)}</details>`
     : ''
   if (vista.lista) {
     return `${filtri}${modo}
-    <div class="uffici">${conSandbox ? `<fieldset class="stanza recinto"><legend><span class="t">${lucchetto()}${T.sandbox.room}</span> <span>${sbx.vive.length ? T.sandbox.nRunning(sbx.vive.length) : T.sandbox.nobody}${sbx.bloccati ? `, ${T.sandbox.blockedN(sbx.bloccati)}` : ''}</span></legend><ul class="prove">${[...sbx.vive, ...sbx.finite].map((p) => rigaProva(p, ora, vista.prova)).join('')}</ul></fieldset>` : ''}${piene.map((p, i) => `<fieldset class="stanza"><legend><span class="t">${nn(i)} ${e(p.nome)}</span> <span>${plurale(p.tutti, ...T.n.agent)}, ${plurale(p.schede.length, ...T.n.tab)}</span></legend><ul class="scrivanie">${p.agenti.map((a, j) => scrivania(a, ora, j, fotoBot, q, sbx.perAgente.get(a.chiave))).join('')}</ul></fieldset>`).join('') || (conSandbox ? '' : `<p class="niente">${T.ufficio.noAgents}</p>`)}</div>
+    <div class="uffici">${conSandbox ? `<fieldset class="stanza recinto"><legend><span class="t">${lucchetto()}${T.sandbox.room}</span> <span>${sbx.vive.length ? T.sandbox.nRunning(sbx.vive.length) : T.sandbox.nobody}${sbx.bloccati ? `, ${T.sandbox.blockedN(sbx.bloccati)}` : ''}</span></legend><ul class="prove">${[...sbx.vive, ...sbx.finite].map((p) => rigaProva(p, ora, vista.prova)).join('')}</ul></fieldset>` : ''}${piene.map((p, i) => `<fieldset class="stanza"><legend><span class="t">${nn(i)} ${e(p.nome)}</span> <span>${plurale(p.tutti, ...T.n.agent)}, ${plurale(p.schede.length, ...T.n.tab)}</span></legend><ul class="scrivanie">${agentiConAlbero(p.agenti).map((a, j) => scrivania(a, ora, j, fotoBot, q, sbx.perAgente.get(a.chiave))).join('')}</ul></fieldset>`).join('') || (conSandbox ? '' : `<p class="niente">${T.ufficio.noAgents}</p>`)}</div>
     ${vuoteHtml}
     ${vuote.length ? '' : comeSiLegge(help)}`
   }

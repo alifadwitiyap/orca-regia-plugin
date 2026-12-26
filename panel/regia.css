@@ -640,6 +640,8 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .stanza legend span + span { font-size: 11px; color: var(--tenue); white-space: nowrap; }
 .scrivanie { display: grid; gap: 18px 10px; grid-template-columns: 1fr; }
 .scrivanie li { min-width: 0; display: grid; }
+.scrivanie li.worker-node { margin-left: 22px; position: relative; }
+.scrivanie li.worker-node::before { content: ''; position: absolute; left: -13px; top: -14px; bottom: 50%; width: 10px; border-left: 1px solid var(--tenue); border-bottom: 1px solid var(--tenue); }
 .carta { position: relative; border: 1.5px solid var(--c); background: var(--carta); padding: 13px 10px 9px; text-align: left; min-width: 0; width: 100%; color: var(--tenue); display: grid; gap: 8px; align-content: start; transition: box-shadow 0.3s, transform 0.15s; }
 .carta .chi { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 11px; align-content: start; min-width: 0; padding-bottom: 5px; }
 .carta .chi .pfp { grid-row: 1 / span 3; }
