@@ -746,6 +746,8 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 /* I messaggi: una scia appena visibile tra i due avatar, e una luce che la percorre. */
 .impulso { --c: var(--blu); pointer-events: none; }
 .impulso.aspetta { --c: var(--ambra); }
+.impulso.struktur { --c: var(--tenue); }
+.impulso.struktur .scia { stroke-dasharray: 1 5; opacity: 0.65; }
 .impulso .scia { fill: none; stroke: var(--c); stroke-width: 1; stroke-dasharray: 2 4; opacity: 0.35; }
 /* La luce è nello strato sopra la mappa (viste.js: mappa): un punto col suo alone, che corre da un capo all'altro
    della striscia con transform e basta. */
