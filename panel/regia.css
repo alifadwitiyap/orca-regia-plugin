@@ -697,11 +697,6 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .stanza-m .pavimento { stroke: none; pointer-events: none; }
 .punto-p { fill: var(--riga2); }
 .stanza-m .porta { stroke: var(--sup); stroke-width: 3; fill: none; }
-.ramo-card rect { fill: color-mix(in srgb, var(--pan2) 88%, transparent); stroke: var(--riga); stroke-width: 1; stroke-dasharray: 2 2; }
-.ramo-card .ramo-rail { stroke: none; }
-.ramo-card text { font: 700 8.5px var(--mono); fill: var(--testo); letter-spacing: 0.04em; }
-.ramo-c0 .ramo-rail { fill: var(--ambra); } .ramo-c1 .ramo-rail { fill: var(--menta); }
-.ramo-c2 .ramo-rail { fill: var(--blu); } .ramo-c3 .ramo-rail { fill: #e86aa8; }
 .stanza-m .divano { fill: var(--pan2); stroke: var(--riga2); stroke-width: 1; stroke-dasharray: 3 3; }
 .nome-stanza { font: 700 9.5px var(--mono); fill: var(--tenue); letter-spacing: 0.06em; text-transform: uppercase; }
 .stanza-m.viva .nome-stanza { fill: var(--menta); }

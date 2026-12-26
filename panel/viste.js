@@ -1993,9 +1993,7 @@ export function ufficio(q, ora, vista = {}) {
   }
   const stanze = piene.map((p) => {
     const agenti = [...p.agenti].sort((a, b) => ramoAgente(q, a, p).localeCompare(ramoAgente(q, b, p)) || ordine(a, b))
-    const gruppi = new Map()
-    for (const a of agenti) { const ramo = ramoAgente(q, a, p); if (ramo) { if (!gruppi.has(ramo)) gruppi.set(ramo, []); gruppi.get(ramo).push(a) } }
-    return { nome: p.nome, daStanza: p.daStanza || p.nome, schede: p.schede.length, rami: [...gruppi].map(([ramo, xs]) => ({ ramo, agenti: xs })), agenti: agenti.map((a) => ({ ...a, chiave: chiaveAgente(a, p.daStanza || p.nome) })) }
+    return { nome: p.nome, daStanza: p.daStanza || p.nome, schede: p.schede.length, agenti: agenti.map((a) => ({ ...a, _ramo: ramoAgente(q, a, p), chiave: chiaveAgente(a, p.daStanza || p.nome) })) }
   }).sort((x, y) => postoStanza(x.nome) - postoStanza(y.nome) || x.nome.localeCompare(y.nome))
   // Chi è appena uscito resta un attimo nella sua stanza, per andarsene con la sua animazione.
   for (const u of vista.partiti || []) {
@@ -2076,39 +2074,20 @@ export function pianta(stanze, largo) {
   const messe = stanze.map((st) => {
     // Chi è nella sandbox sta sempre a una scrivania: sta eseguendo qualcosa, comunque lo veda il Motore.
     const seduto = (a) => SVEGLIO(a) || Boolean(a.sbx) || Boolean(a.insieme)
-    if (st.rami?.length) {
-      const c = alte.indexOf(Math.min(...alte)), x = spazio + c * (w + spazio), y = alte[c], posti = [], rami = []
-      const cols = 2, gap = 4, cardW = (w - 8 - gap) / cols
-      const info = st.rami.map((ramo) => {
-        const vivi = ramo.agenti.filter(seduto), quieti = ramo.agenti.filter((a) => !seduto(a))
-        const righeVive = Math.max(1, Math.ceil(vivi.length / Math.max(1, Math.floor((cardW - 10) / POSTO.w))))
-        const righeQuiete = quieti.length ? Math.ceil(quieti.length / Math.max(1, Math.floor((cardW - 10) / DIVANO.w))) : 0
-        return { ramo, vivi, quieti, righeVive, righeQuiete, h: 17 + righeVive * altoPosto + (righeQuiete ? 7 + righeQuiete * DIVANO.w : 0) + 5 }
-      })
-      const righe = Math.ceil(info.length / cols), altezze = Array.from({ length: righe }, (_, row) => Math.max(...info.slice(row * cols, row * cols + cols).map((x) => x.h)))
-      for (const [i, item] of info.entries()) {
-        const row = Math.floor(i / cols), col = i % cols, left = x + 4 + col * (cardW + gap), top = y + 22 + altezze.slice(0, row).reduce((a, b) => a + b + 6, 0), maxPerRiga = Math.max(1, Math.floor((cardW - 10) / POSTO.w)), maxPerDivano = Math.max(1, Math.floor((cardW - 10) / DIVANO.w))
-        item.vivi.forEach((a, j) => posti.push({ a, seduto: true, lato: POSTO.lato, sx: left + 5 + (j % maxPerRiga) * POSTO.w, sy: top + 17 + Math.floor(j / maxPerRiga) * altoPosto }))
-        const startQuiete = top + 17 + item.righeVive * altoPosto + (item.righeQuiete ? 7 : 0)
-        item.quieti.forEach((a, j) => posti.push({ a, seduto: false, lato: DIVANO.lato, sx: left + 5 + (j % maxPerDivano) * DIVANO.w, sy: startQuiete + Math.floor(j / maxPerDivano) * DIVANO.w }))
-        rami.push({ ramo: item.ramo.ramo, x: left, y: top, w: cardW, h: item.h })
-      }
-      const h = 22 + altezze.reduce((a, b) => a + b + 6, 0) + 2
-      alte[c] += h + spazio
-      return { nome: st.nome, schede: st.schede, x, y, w, h, yDivano: null, righeDivano: 0, posti: posti.map((p) => ({ ...p, x: p.sx + (p.lato === POSTO.lato ? (POSTO.w - p.lato) / 2 : 2), y: p.sy + (p.lato === POSTO.lato ? 16 : 2) })), rami }
-    }
     const svegli = st.agenti.filter(seduto), quieti = st.agenti.filter((a) => !seduto(a))
     const righe = Math.ceil(svegli.length / perRiga), sedute = Math.ceil(quieti.length / perDivano)
     // Nella stanza recintata, sotto, una riga per ogni prova appena finita.
     const scritte = st.recinto ? (st.finite || []).length : 0
-    const h = 22 + righe * altoPosto + (righe && sedute ? 7 : 0) + sedute * DIVANO.w + scritte * 13 + 8
+    const gapVive = svegli.some((a, i) => i && i % perRiga === 0 && a._ramo !== svegli[i - 1]._ramo) ? 4 : 0
+    const gapQuiete = quieti.some((a, i) => i && i % perDivano === 0 && a._ramo !== quieti[i - 1]._ramo) ? 3 : 0
+    const h = 22 + righe * altoPosto + gapVive + (righe && sedute ? 7 : 0) + sedute * DIVANO.w + gapQuiete + scritte * 13 + 8
     const c = alte.indexOf(Math.min(...alte))
     const x = spazio + c * (w + spazio), y = alte[c]
     alte[c] += h + spazio
     const yDivano = y + 22 + righe * altoPosto + (righe && sedute ? 7 : 0)
     const posti = [
-      ...svegli.map((a, i) => ({ a, seduto: true, lato: POSTO.lato, sx: x + 5 + (i % perRiga) * POSTO.w, sy: y + 22 + Math.floor(i / perRiga) * altoPosto })).map((p) => ({ ...p, x: p.sx + (POSTO.w - POSTO.lato) / 2, y: p.sy + 16 })),
-      ...quieti.map((a, i) => ({ a, seduto: false, lato: DIVANO.lato, sx: x + 5 + (i % perDivano) * DIVANO.w, sy: yDivano + Math.floor(i / perDivano) * DIVANO.w })).map((p) => ({ ...p, x: p.sx + 2, y: p.sy + 2 }))
+      ...svegli.map((a, i) => ({ a, seduto: true, lato: POSTO.lato, sx: x + 5 + (i % perRiga) * POSTO.w, sy: y + 22 + Math.floor(i / perRiga) * altoPosto + (i && i % perRiga === 0 && a._ramo !== svegli[i - 1]._ramo ? 4 : 0) })).map((p) => ({ ...p, x: p.sx + (POSTO.w - POSTO.lato) / 2, y: p.sy + 16 })),
+      ...quieti.map((a, i) => ({ a, seduto: false, lato: DIVANO.lato, sx: x + 5 + (i % perDivano) * DIVANO.w, sy: yDivano + Math.floor(i / perDivano) * DIVANO.w + (i && i % perDivano === 0 && a._ramo !== quieti[i - 1]._ramo ? 3 : 0) })).map((p) => ({ ...p, x: p.sx + 2, y: p.sy + 2 }))
     ]
     return { nome: st.nome, schede: st.schede, x, y, w, h, yDivano: sedute ? yDivano : null, righeDivano: sedute, posti, ...(st.recinto ? { recinto: true, vive: st.vive || [], finite: st.finite || [], yScritte: yDivano + sedute * DIVANO.w + 9 } : {}) }
   })
@@ -2136,6 +2115,7 @@ function avatarVivo(p, dati) {
 function avatar(p, stanza, id, dati) {
   const { a, x, y, lato: s } = p
   const ruolo = a.bot ? 'supervisor' : a.ruolo === 'worker' ? 'worker' : ''
+  const ramo = a._ramo || ramoAgente(dati.q, a, { nome: stanza.nome })
   // Chi lavora e aspetta insieme: ambra con la nuvoletta, e alla scrivania coi tasti che battono e lo schermo acceso.
   const ins = a.esce ? null : a.insieme || null
   const k = ins ? 'aspetta' : chiave(a.stato), viva = SVEGLIO(a) || Boolean(ins)
@@ -2160,7 +2140,7 @@ function avatar(p, stanza, id, dati) {
   const bloccati = prove ? prove.reduce((n, pr) => n + pr.bloccati, 0) : 0
   // Su cosa gira (models.js) entra nel fumetto solo con un modello o uno sforzo: la piattaforma da sola è già nella prima riga.
   const peran = a.bot ? T.ufficio.supervisor : a.ruolo === 'worker' ? T.ufficio.workers : tipo
-  const dice = [`${a.nome} · ${peran}`, nomeServer(a) ? T.server.livesOn(nomeServer(a)) : '', a.esce || a.ospite || !(a.modello || a.sforzo) ? '' : suCosaInfo(a, dati.q), a.esce ? T.figlio.gone : ins ? T.stato.both(ins.lavora, ins.aspetta) : `${dici(a.stato)}${secondi === null ? '' : T.tempo.forDur(durata(secondi))}`, pv ? T.sandbox.hover(pv.comando || pv.nome, bloccati) : '', a.stato === 'aspetta te' && a.domanda ? a.domanda : pv ? '' : a.dettaglio, ctx ? CTX.riga1(ctx, a) : '', a.subAttivi ? (a.vecchio !== undefined ? T.fermo.subsThen(plurale(a.subAttivi, ...T.n.subAgent)) : plurale(a.subAttivi, ...T.n.subAgentWorking)) : '', a.vecchio !== undefined && !a.esce ? T.fermo.avatar(Boolean(a.statoVecchio), oraDi(a.vecchio)) : '', a.esce ? '' : a.ospite ? T.sandbox.clickRun : pv ? T.sandbox.clickCardOrLock : T.hover.itsCard]
+  const dice = [`${a.nome} · ${peran}`, ramo ? `branch: ${ramo}` : '', nomeServer(a) ? T.server.livesOn(nomeServer(a)) : '', a.esce || a.ospite || !(a.modello || a.sforzo) ? '' : suCosaInfo(a, dati.q), a.esce ? T.figlio.gone : ins ? T.stato.both(ins.lavora, ins.aspetta) : `${dici(a.stato)}${secondi === null ? '' : T.tempo.forDur(durata(secondi))}`, pv ? T.sandbox.hover(pv.comando || pv.nome, bloccati) : '', a.stato === 'aspetta te' && a.domanda ? a.domanda : pv ? '' : a.dettaglio, ctx ? CTX.riga1(ctx, a) : '', a.subAttivi ? (a.vecchio !== undefined ? T.fermo.subsThen(plurale(a.subAttivi, ...T.n.subAgent)) : plurale(a.subAttivi, ...T.n.subAgentWorking)) : '', a.vecchio !== undefined && !a.esce ? T.fermo.avatar(Boolean(a.statoVecchio), oraDi(a.vecchio)) : '', a.esce ? '' : a.ospite ? T.sandbox.clickRun : pv ? T.sandbox.clickCardOrLock : T.hover.itsCard]
   const mossa = mossaDi(a, dati)
   const presa = `<rect class="presa" x="${x - 3}" y="${y - (p.seduto ? 15 : 2)}" width="${s + 6}" height="${s + (p.seduto ? 28 : 4)}"/>`
   const lucch = pv ? `<g class="lucch-m${bloccati ? ' blk' : ''}" data-prova="${e(pv.id)}"><rect x="${x + s - 6}" y="${y + s - 7}" width="12" height="12"/>${lucchetto(` x="${x + s - 4}" y="${y + s - 5}" width="8" height="8"`)}<rect class="lampo-b" data-blocchi="${e(pv.id)}" x="${x + s - 6}" y="${y + s - 7}" width="12" height="12"/></g>` : ''
@@ -2223,7 +2203,7 @@ function mappa(stanze, largo, dati) {
     n -= pi.stanze.slice(0, n).filter((x) => x.recinto).length
     const porta = st.x + st.w / 2
     const divano = st.yDivano === null ? '' : `<rect class="divano" x="${st.x + 3}" y="${st.yDivano - 1}" width="${st.w - 6}" height="${st.righeDivano * DIVANO.w + 3}"/>`
-    const ramoCards = (st.rami || []).map((ramo, i) => `<g class="ramo-card ramo-c${i % 4}" aria-hidden="true"><rect x="${ramo.x}" y="${ramo.y}" width="${ramo.w}" height="${ramo.h}"/><rect class="ramo-rail" x="${ramo.x}" y="${ramo.y}" width="3" height="${ramo.h}"/><text x="${ramo.x + 8}" y="${ramo.y + 11}">${e(tronca(ramo.ramo, Math.floor((ramo.w - 16) / 6.1)))}</text></g>`).join('')
+    const ramoCards = ''
     return `<g class="stanza-m${st.posti.some((p) => SVEGLIO(p.a)) ? ' viva' : ''}" data-stanza="${e(st.nome)}"><rect class="muro" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/><rect class="pavimento" x="${st.x + 1}" y="${st.y + 1}" width="${st.w - 2}" height="${st.h - 2}" fill="url(#pav-${id})"/><path class="porta" d="M${porta - 9} ${st.y + st.h} H${porta + 9}"/>${divano}<text class="nome-stanza" x="${st.x + 6}" y="${st.y + 13}">${e(tronca(`${nn(n)} ${st.nome}`, Math.floor((st.w - 30) / 6.9)))}</text><text class="conta-stanza" x="${st.x + st.w - 6}" y="${st.y + 13}" text-anchor="end">${st.posti.filter((p) => !p.a.esce).length}</text>${ramoCards}</g>`
   }
   // La stanza recintata: muro e, dentro, la rete tratteggiata; niente porta. Il lampo rosso è un rettangolo
