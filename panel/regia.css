@@ -693,6 +693,8 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .mappa > .largo { display: none; }
 .stanza-m .muro { fill: var(--pan); stroke: var(--riga); stroke-width: 1.5; }
 .stanza-m.viva .muro { stroke: var(--menta2); }
+.stanza-m.ramo .muro { stroke: color-mix(in srgb, var(--blu) 62%, var(--riga)); }
+.stanza-m.ramo .nome-stanza { fill: var(--blu); }
 .stanza-m .pavimento { stroke: none; pointer-events: none; }
 .punto-p { fill: var(--riga2); }
 .stanza-m .porta { stroke: var(--sup); stroke-width: 3; fill: none; }
@@ -705,6 +707,11 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .avatar.c-finito { --c: var(--verde); } .avatar.c-fermo, .avatar.c-previsto { --c: var(--spento); }
 .avatar .sfondo { fill: var(--pan2); stroke: none; }
 .avatar .anello { fill: none; stroke: var(--c); stroke-width: 1.5; }
+.avatar.supervisor .anello { stroke-width: 2.5; }
+.avatar.worker .anello { stroke-dasharray: 3 2; }
+.avatar .ruolo-mark { pointer-events: none; }
+.avatar .supervisor-mark { fill: var(--menta); stroke: var(--sup); stroke-width: 1; }
+.avatar .worker-mark { fill: var(--blu); stroke: var(--sup); stroke-width: 1; }
 .avatar.viva .anello { stroke-width: 2; filter: drop-shadow(0 0 4px var(--c)); }
 .avatar.quieta { opacity: 0.62; }
 .avatar.quieta .anello { stroke-width: 1; }
