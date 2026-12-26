@@ -2066,7 +2066,7 @@ function stanzePerRamo(q, progetti) {
       gruppi.get(ramo).push(a)
     }
     if (gruppi.size < 2 || ![...gruppi.keys()].some((x) => x !== 'workspace')) return [p]
-    return [...gruppi].map(([ramo, agenti]) => ({ ...p, nome: `${p.nome} · ${ramo}`, parent: p.nome, ramo, agenti }))
+    return [...gruppi].map(([ramo, agenti]) => ({ ...p, nome: ramo, parent: p.nome, ramo, agenti }))
   })
 }
 /** Un posto alla scrivania; è più alto se sotto i nomi c'è il numero del contesto. */
@@ -2215,7 +2215,8 @@ function mappa(stanze, largo, dati) {
     n -= pi.stanze.slice(0, n).filter((x) => x.recinto).length
     const porta = st.x + st.w / 2
     const divano = st.yDivano === null ? '' : `<rect class="divano" x="${st.x + 3}" y="${st.yDivano - 1}" width="${st.w - 6}" height="${st.righeDivano * DIVANO.w + 3}"/>`
-    return `<g class="stanza-m${st.ramo ? ' ramo' : ''}${st.posti.some((p) => SVEGLIO(p.a)) ? ' viva' : ''}" data-stanza="${e(st.nome)}"><rect class="muro" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/><rect class="pavimento" x="${st.x + 1}" y="${st.y + 1}" width="${st.w - 2}" height="${st.h - 2}" fill="url(#pav-${id})"/><path class="porta" d="M${porta - 9} ${st.y + st.h} H${porta + 9}"/>${divano}<text class="nome-stanza" x="${st.x + 6}" y="${st.y + 13}">${e(tronca(`${nn(n)} ${st.nome}`, Math.floor((st.w - 30) / 6.9)))}</text><text class="conta-stanza" x="${st.x + st.w - 6}" y="${st.y + 13}" text-anchor="end">${st.posti.filter((p) => !p.a.esce).length}</text></g>`
+    const titolo = st.ramo ? st.ramo : `${nn(n)} ${st.nome}`
+    return `<g class="stanza-m${st.ramo ? ' ramo' : ''}${st.posti.some((p) => SVEGLIO(p.a)) ? ' viva' : ''}" data-stanza="${e(st.nome)}"><rect class="muro" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/><rect class="pavimento" x="${st.x + 1}" y="${st.y + 1}" width="${st.w - 2}" height="${st.h - 2}" fill="url(#pav-${id})"/><path class="porta" d="M${porta - 9} ${st.y + st.h} H${porta + 9}"/>${divano}<text class="nome-stanza" x="${st.x + 6}" y="${st.y + 13}">${e(tronca(titolo, Math.floor((st.w - 30) / 6.9)))}</text><text class="conta-stanza" x="${st.x + st.w - 6}" y="${st.y + 13}" text-anchor="end">${st.posti.filter((p) => !p.a.esce).length}</text></g>`
   }
   // La stanza recintata: muro e, dentro, la rete tratteggiata; niente porta. Il lampo rosso è un rettangolo
   // che si accende e si spegne (solo opacità). Tutta la stanza si preme: apre la prova.
