@@ -467,7 +467,8 @@ export function schede(q) {
     // Gli incroci li sa solo il file di stato facoltativo: senza, la scheda non c'è.
     ...(q.fonti.motore.spento ? [] : [['incroci', T.schede.overlaps, q.incroci.length, q.incroci.length ? 'aspetta' : '']]),
     // I team e il costruttore della gerarchia, in fondo: il numero è quello che adesso è fuori dalle regole, in ambra se c'è.
-    ...(q.bot.length ? [['gerarchia', T.schede.hierarchy, (q.violazioni || []).length, (q.violazioni || []).length ? 'aspetta' : '']] : [])
+    ...(q.bot.length ? [['gerarchia', T.schede.hierarchy, (q.violazioni || []).length, (q.violazioni || []).length ? 'aspetta' : '']] : []),
+    ['recovery', T.schede.recovery, 0, '']
   ]
 }
 
@@ -1945,7 +1946,7 @@ export function ufficio(q, ora, vista = {}) {
   const conta = (s) => tutti.filter((a) => a.stato === s).length
   const stati = ['al lavoro', 'aspetta te', 'errore', 'finito', 'fermo'].filter(conta)
   const ordine = (x, y) => (PESO[x.stato] ?? 9) - (PESO[y.stato] ?? 9) || (x.daSecondi ?? 0) - (y.daSecondi ?? 0)
-  const progetti = stanzePerRamo(q, stanzePerTeam(q))
+  const progetti = stanzePerTeam(q)
   const piene = progetti
     .map((p) => ({ ...p, tutti: p.agenti.length, agenti: p.agenti.filter((a) => (!filtro || a.stato === filtro) && (!fornitore || fornitoreDi(a) === fornitore)).sort(ordine).map((a) => ({ ...insieme(a), chiave: chiaveAgente(a, p.daStanza || p.nome) })) }))
     .filter((p) => p.agenti.length)
@@ -1986,7 +1987,7 @@ export function ufficio(q, ora, vista = {}) {
     ${vuoteHtml}
     ${vuote.length ? '' : comeSiLegge(help)}`
   }
-  const stanze = piene.map((p) => ({ nome: p.nome, daStanza: p.daStanza || p.nome, schede: p.schede.length, agenti: p.agenti.map((a) => ({ ...a, chiave: chiaveAgente(a, p.daStanza || p.nome) })) })).sort((x, y) => postoStanza(x.nome) - postoStanza(y.nome) || x.nome.localeCompare(y.nome))
+  const stanze = stanzePerRamo(q, piene).map((p) => ({ nome: p.nome, parent: p.parent || '', ramo: p.ramo || '', daStanza: p.daStanza || p.nome, schede: p.schede.length, agenti: p.agenti.map((a) => ({ ...a, chiave: chiaveAgente(a, p.daStanza || p.nome) })) })).sort((x, y) => postoStanza(x.parent || x.nome) - postoStanza(y.parent || y.nome) || (x.parent || x.nome).localeCompare(y.parent || y.nome) || x.nome.localeCompare(y.nome))
   // Chi è appena uscito resta un attimo nella sua stanza, per andarsene con la sua animazione.
   for (const u of vista.partiti || []) {
     const stanza = stanze.find((x) => x.daStanza === u.progetto)
@@ -2065,7 +2066,7 @@ function stanzePerRamo(q, progetti) {
       gruppi.get(ramo).push(a)
     }
     if (gruppi.size < 2 || ![...gruppi.keys()].some((x) => x !== 'workspace')) return [p]
-    return [...gruppi].map(([ramo, agenti]) => ({ ...p, nome: `${p.nome} · ${ramo}`, ramo, agenti }))
+    return [...gruppi].map(([ramo, agenti]) => ({ ...p, nome: `${p.nome} · ${ramo}`, parent: p.nome, ramo, agenti }))
   })
 }
 /** Un posto alla scrivania; è più alto se sotto i nomi c'è il numero del contesto. */
@@ -2081,6 +2082,7 @@ export function pianta(stanze, largo) {
   const w = (W - spazio * (colonne + 1)) / colonne
   const perRiga = Math.max(1, Math.floor((w - 10) / POSTO.w)), perDivano = Math.max(1, Math.floor((w - 10) / DIVANO.w))
   const alte = Array.from({ length: colonne }, () => spazio)
+  let gruppoPadre = '', gruppoColonna = -1
   const altoPosto = CTX.nelleStanze(stanze) ? POSTO.hCtx : POSTO.h
   const messe = stanze.map((st) => {
     // Chi è nella sandbox sta sempre a una scrivania: sta eseguendo qualcosa, comunque lo veda il Motore.
@@ -2090,15 +2092,17 @@ export function pianta(stanze, largo) {
     // Nella stanza recintata, sotto, una riga per ogni prova appena finita.
     const scritte = st.recinto ? (st.finite || []).length : 0
     const h = 22 + righe * altoPosto + (righe && sedute ? 7 : 0) + sedute * DIVANO.w + scritte * 13 + 8
-    const c = alte.indexOf(Math.min(...alte))
+    const c = st.parent && st.parent === gruppoPadre && gruppoColonna >= 0 ? gruppoColonna : alte.indexOf(Math.min(...alte))
     const x = spazio + c * (w + spazio), y = alte[c]
+    gruppoPadre = st.parent || ''
+    gruppoColonna = st.parent ? c : -1
     alte[c] += h + spazio
     const yDivano = y + 22 + righe * altoPosto + (righe && sedute ? 7 : 0)
     const posti = [
       ...svegli.map((a, i) => ({ a, seduto: true, lato: POSTO.lato, sx: x + 5 + (i % perRiga) * POSTO.w, sy: y + 22 + Math.floor(i / perRiga) * altoPosto })).map((p) => ({ ...p, x: p.sx + (POSTO.w - POSTO.lato) / 2, y: p.sy + 16 })),
       ...quieti.map((a, i) => ({ a, seduto: false, lato: DIVANO.lato, sx: x + 5 + (i % perDivano) * DIVANO.w, sy: yDivano + Math.floor(i / perDivano) * DIVANO.w })).map((p) => ({ ...p, x: p.sx + 2, y: p.sy + 2 }))
     ]
-    return { nome: st.nome, schede: st.schede, x, y, w, h, yDivano: sedute ? yDivano : null, righeDivano: sedute, posti, ...(st.recinto ? { recinto: true, vive: st.vive || [], finite: st.finite || [], yScritte: yDivano + sedute * DIVANO.w + 9 } : {}) }
+    return { nome: st.nome, parent: st.parent || '', ramo: st.ramo || '', schede: st.schede, x, y, w, h, yDivano: sedute ? yDivano : null, righeDivano: sedute, posti, ...(st.recinto ? { recinto: true, vive: st.vive || [], finite: st.finite || [], yScritte: yDivano + sedute * DIVANO.w + 9 } : {}) }
   })
   return { W, H: Math.max(...alte), stanze: messe }
 }
@@ -2224,7 +2228,12 @@ function mappa(stanze, largo, dati) {
   const tutti = pi.stanze.flatMap((st) => st.posti.map((p) => avatar(p, st, id, dati)))
   const vivi = pi.stanze.flatMap((st) => st.posti.map((p) => avatarVivo(p, dati))).join('')
   const quanti = pi.stanze.reduce((n, st) => n + st.posti.filter((p) => !p.a.esce).length, 0)
-  return `<svg class="${largo ? 'largo' : 'stretto'}" viewBox="0 0 ${pi.W} ${pi.H}" role="group" aria-label="${e(T.ufficio.mapAria(plurale(pi.stanze.length, ...T.n.room), plurale(quanti, ...T.n.agent)))}"><defs><pattern id="pav-${id}" width="8" height="8" patternUnits="userSpaceOnUse"><rect class="punto-p" x="3.5" y="3.5" width="1" height="1"/></pattern></defs>${pi.stanze.map(stanza).join('')}${impulsi}${tutti.join('')}</svg><div class="strato sopra ${largo ? 'largo' : 'stretto'}" data-g="w:${pi.W}" aria-hidden="true">${luci}${vivi}</div>`
+  const shells = [...new Set(pi.stanze.map((st) => st.parent).filter(Boolean))].map((parent) => {
+    const rooms = pi.stanze.filter((st) => st.parent === parent), left = Math.min(...rooms.map((st) => st.x)) - 4, top = Math.min(...rooms.map((st) => st.y)) - 5
+    const right = Math.max(...rooms.map((st) => st.x + st.w)) + 4, bottom = Math.max(...rooms.map((st) => st.y + st.h)) + 4
+    return `<g class="progetto-shell" aria-hidden="true"><rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"/><text x="${left + 5}" y="${top - 2}">${e(tronca(parent, Math.floor((right - left - 10) / 6.9)))}</text></g>`
+  }).join('')
+  return `<svg class="${largo ? 'largo' : 'stretto'}" viewBox="0 0 ${pi.W} ${pi.H}" role="group" aria-label="${e(T.ufficio.mapAria(plurale(pi.stanze.length, ...T.n.room), plurale(quanti, ...T.n.agent)))}"><defs><pattern id="pav-${id}" width="8" height="8" patternUnits="userSpaceOnUse"><rect class="punto-p" x="3.5" y="3.5" width="1" height="1"/></pattern></defs>${shells}${pi.stanze.map(stanza).join('')}${impulsi}${tutti.join('')}</svg><div class="strato sopra ${largo ? 'largo' : 'stretto'}" data-g="w:${pi.W}" aria-hidden="true">${luci}${vivi}</div>`
 }
 
 /** La scheda dell'avatar scelto: chi è, cosa sta facendo, le sue statistiche, e il tasto per andare da lui. */
