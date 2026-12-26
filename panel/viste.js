@@ -2145,12 +2145,14 @@ function avatar(p, stanza, id, dati) {
 function mappa(stanze, largo, dati) {
   const id = largo ? 'ml' : 'ms'
   const pi = pianta(stanze, largo)
-  const dove = new Map(), deiBot = new Map()
+  const dove = new Map(), perTerminale = new Map(), perCartella = new Map(), deiBot = new Map()
   for (const st of pi.stanze) {
     for (const p of st.posti) {
       if (p.a.esce) continue
       const centro = [Math.round((p.x + p.lato / 2) * 10) / 10, Math.round((p.y + p.lato / 2) * 10) / 10]
       dove.set(p.a.chiave, centro)
+      if (p.a.terminale) perTerminale.set(p.a.terminale, centro)
+      if (p.a.cartella) perCartella.set(p.a.cartella, centro)
       if (p.a.bot && !deiBot.has(p.a.nome.toLowerCase())) deiBot.set(p.a.nome.toLowerCase(), centro)
     }
   }
@@ -2164,7 +2166,9 @@ function mappa(stanze, largo, dati) {
   for (const b of dati.q.bot) {
     const suo = deiBot.get(b.nome.toLowerCase())
     for (const figlio of b.figli || []) {
-      const lui = figlio.apri && figlio.apri.terminale ? dove.get(figlio.apri.terminale) : null
+      const lui = figlio.apri
+        ? (figlio.apri.terminale && perTerminale.get(figlio.apri.terminale)) || (figlio.apri.percorso && perCartella.get(figlio.apri.percorso)) || null
+        : null
       if (suo && lui) fili.push([suo, lui, figlio.stato === 'aspetta' ? 'aspetta' : figlio.stato === 'lavoro' ? 'vivo' : 'struktur', `${b.nome} → ${figlio.nome}`, `${TIPO_FIGLIO[figlio.tipo] || T.ufficio.agent} ${STATO_FIGLIO[figlio.stato]}`])
     }
   }
