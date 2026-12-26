@@ -456,6 +456,8 @@ const TESTI = {
     clearProvider: 'Clear the provider filter',
     noAgents: 'No agents to show.',
     emptyRooms: 'Empty rooms',
+    supervisor: 'supervisor',
+    workers: 'workers',
     clickDesk: 'Clicking a desk takes Orca to that agent.',
     onlyAria: (nome) => `${nome} only: clear the filter`,
     only: 'only ✕',

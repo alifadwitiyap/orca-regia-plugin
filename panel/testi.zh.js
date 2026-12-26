@@ -437,6 +437,8 @@ export const ZH = {
     clearProvider: '清除提供商筛选',
     noAgents: '没有可显示的智能体。',
     emptyRooms: '空房间',
+    supervisor: '主管',
+    workers: '工作人员',
     clickDesk: '点击一张桌子，Orca 会跳到那个智能体。',
     onlyAria: (nome) => `仅 ${nome}：清除筛选`,
     only: '仅此 ✕',

@@ -669,6 +669,10 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .carta.ferma .stat .ctx { order: 9; flex: 1 0 100%; gap: 8px; margin-top: 2px; }
 .carta.ferma .stat .mancanti { display: block; order: 8; }
 .vuote { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.vuote-dropdown { margin-top: 18px; }
+.vuote-dropdown summary { cursor: pointer; color: var(--tenue); }
+.vuote-dropdown .nota { margin-top: 12px; }
+.relazione { color: var(--tenue); }
 
 /* ---------- Office: la mappa dall'alto ----------
    Una stanza per progetto, vista da sopra. Muri a bordo sottile, pavimento a puntini, una porta in basso.
