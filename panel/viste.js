@@ -1979,6 +1979,14 @@ export function ufficio(q, ora, vista = {}) {
     }
   }
   q = { ...q, relazioni }
+  const rapportiOffice = rapportiUfficio(progetti, q.bot)
+  for (const [chiave, rapporto] of rapportiOffice.rapporti) {
+    if (!rapporto.worker) continue
+    const relazione = relazioni.get(chiave)
+    if (relazione) relazione.supervisor = rapporto.nome
+    const superiore = relazioni.get(rapporto.da)
+    if (superiore) superiore.workers.push(rapporto.figlio.nome)
+  }
   const agentiConAlbero = (agenti) => {
     const radici = agenti.filter((a) => !relazioni.get(a.chiave)?.supervisor)
     const figli = (a) => agenti.filter((x) => relazioni.get(x.chiave)?.supervisor === a.nome)
@@ -2040,7 +2048,7 @@ export function ufficio(q, ora, vista = {}) {
   }
   if (!stanze.length) return `${filtri}${modo}<p class="niente">${T.ufficio.noAgents}</p>${vuoteHtml}`
   const scelto = vista.scelto ? stanze.flatMap((x) => x.agenti.map((a) => ({ a, stanza: x.recinto ? a.casaSua : x.nome }))).find((x) => x.a.chiave === vista.scelto && !x.a.esce && !x.a.ospite) : null
-  const dati = { q, ora, fotoBot, ...rapportiUfficio(progetti, q.bot), entrati: vista.entrati || [], passati: vista.passati || [], scelto: scelto ? scelto.a.chiave : '', prova: vista.prova || '' }
+  const dati = { q, ora, fotoBot, ...rapportiOffice, entrati: vista.entrati || [], passati: vista.passati || [], scelto: scelto ? scelto.a.chiave : '', prova: vista.prova || '' }
   return `${filtri}${modo}
     ${statoSpazio}<figure class="mappa">${mappa(stanze, false, dati)}${mappa(stanze, true, dati)}</figure>
     <div class="legenda mappa-legenda">
@@ -2100,6 +2108,17 @@ function rapportiUfficio(progetti, bot) {
     }
   }
   for (const a of contesi) rapporti.delete(a)
+  // Orca can report a local worker beside its supervisor without a bot parent. When a room has one
+  // unassigned supervisor and one or more agents explicitly marked as workers, keep that relationship visible.
+  for (const p of progetti) {
+    const locali = p.agenti.map((a) => ({ a, chiave: chiaveAgente(a, p.daStanza || p.nome) })).filter(({ a }) => !a.bot)
+    const supervisori = locali.filter(({ a }) => a.ruolo !== 'worker' && !rapporti.has(a.chiave))
+    const workers = locali.filter(({ a }) => a.ruolo === 'worker' && !rapporti.has(a.chiave))
+    if (supervisori.length !== 1 || !workers.length) continue
+    const capo = supervisori[0]
+    const da = chiaveDi(capo.a, capo.chiave)
+    for (const worker of workers) rapporti.set(worker.chiave, { da, nome: capo.a.nome, botId: 'office', figlio: { nome: worker.a.nome, tipo: 'worker', stato: worker.a.stato }, worker: true })
+  }
   return { chiaveDi, rapporti }
 }
 /** Il posto di una stanza, prima dell'alfabeto. */
