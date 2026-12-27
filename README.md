@@ -80,7 +80,7 @@ It asks Orca for eight capabilities:
 | `agent:read` | hearing when an agent's status changes. The CLI is read on the plugin's own timer, so an event does not start a read of its own |
 | `agent:launch` | starting the agent you picked when you click an empty room or select one of its workspaces |
 | `terminal:send` | creating a blank terminal when you pick Terminal only. Regia passes no startup command |
-| `workspace:write` | the click: show a workspace, focus a terminal, show the right sidebar. Nothing else is written |
+| `workspace:write` | the click: show a workspace, focus a terminal, show the right sidebar, and close an Office terminal with Ctrl+click. Active terminals ask for confirmation first |
 | `notifications:show` | the desktop notification; a setting turns it off |
 | `storage:own` | remembering which waits you were already told about, which lanes you collapsed, which bot receives your choices, which paired servers you read, the colour template and how platform and model show, which choices were already sent, the teams you corrected by hand and which bots were seen writing to each other, the hierarchy, and which bot was already sent which rule |
 | `settings:own` | reading the settings below |

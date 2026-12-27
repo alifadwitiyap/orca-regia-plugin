@@ -458,6 +458,7 @@ const TESTI = {
     emptyRooms: 'Empty rooms',
     searchEmptyRooms: 'Search empty rooms',
     noMatchingRooms: 'No rooms match your search.',
+    confirmClose: 'This terminal is still active. Close it anyway?',
     chooseWorkspace: 'Choose a workspace',
     cancelWorkspace: 'Cancel',
     supervisor: 'supervisor',

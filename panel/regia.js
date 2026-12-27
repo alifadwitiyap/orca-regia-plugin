@@ -415,6 +415,15 @@ async function apriInOrca(d) {
   if (d.ripiego && vai(d.ripiego)) avviso(T.pannello.openChatFallback)
   else avviso(esito.motivo || T.pannello.cannotOpen)
 }
+async function chiudiInOrca(d, attivo) {
+  if (attivo && !globalThis.confirm(T.ufficio.confirmClose)) return
+  try {
+    const esito = await api.plugin.request('regia.chiudi', JSON.parse(d.close))
+    if (!esito.chiuso) avviso(esito.motivo || T.pannello.cannotClose)
+  } catch {
+    avviso(T.pannello.cannotClose)
+  }
+}
 
 let stanzaInApertura = false
 async function apriStanza(el) {
@@ -693,6 +702,10 @@ document.addEventListener('click', async (evento) => {
   if (!el) return
   const d = el.dataset
   nascondiFumetto()
+  if (evento.ctrlKey && d.close) {
+    await chiudiInOrca(d, d.closeActive === '1')
+    return
+  }
   if ('scelta' in d) {
     await scegli(d)
   } else if ('ger' in d) {

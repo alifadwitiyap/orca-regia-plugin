@@ -439,6 +439,7 @@ export const ZH = {
     emptyRooms: '空房间',
     searchEmptyRooms: '搜索空房间',
     noMatchingRooms: '没有符合搜索条件的房间。',
+    confirmClose: '此终端仍在运行。确定要关闭吗？',
     chooseWorkspace: '选择工作区',
     cancelWorkspace: '取消',
     supervisor: '主管',

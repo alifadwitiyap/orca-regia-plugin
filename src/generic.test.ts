@@ -2231,6 +2231,16 @@ test('empty rooms can start an enabled agent, open a blank terminal, or open onl
   }
 })
 
+test('Office Ctrl-close closes an agent terminal through the worker handler', async () => {
+  const f = finte()
+  const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false }, 'terminal.close': { closed: true }, 'statusBar.update': { ok: true } } })
+  const worker = checked(await mountWorker({ default: (orca) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed'], commands: ['show'] }))
+  attivo = worker
+  assert.deepEqual(await worker.request('regia.chiudi', { terminale: 'term_demo_rate' }), { chiuso: true })
+  assert.deepEqual(host.callsOf('terminal.close'), [{ terminalId: 'term_demo_rate' }])
+  assert.equal((await worker.request('regia.chiudi', { terminale: 'bad id' })).chiuso, false)
+})
+
 test('choices, no bot picked: a click sends nothing; the panel copies the answer and opens the chat', async () => {
   const f = finte()
   const { worker } = await monta(f)

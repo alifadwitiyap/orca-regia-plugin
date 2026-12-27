@@ -554,6 +554,7 @@ declare module 'orca' {
     'regia.aggiorna': { output: Quadro }
     /** Porta Orca su una scheda o su un terminale. Non scrive niente. */
     'regia.apri': { input: Bersaglio; output: { aperto: boolean; come?: 'terminale' | 'scheda' | 'chat'; motivo?: string } }
+    'regia.chiudi': { input: { terminale: string }; output: { chiuso: boolean; motivo?: string } }
     'regia.stanza': {
       input: { progetto: string; schede: string[]; workspace?: string }
       output: { aperto: boolean; motivo?: string; opzioni?: { id: string; nome: string; dettaglio: string }[] }

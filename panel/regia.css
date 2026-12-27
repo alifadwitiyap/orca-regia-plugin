@@ -176,6 +176,7 @@ svg.su-server { color: var(--c, var(--menta2)); }
 .avatar.stato-vecchio .anello { stroke-dasharray: 3 3; }
 .subs.vecchi circle { fill: none; stroke: var(--spento); stroke-width: 1.2; }
 .scrivania.stato-vecchio .chi { opacity: 0.6; }
+.scrivania[data-close] { cursor: pointer; }
 .figlio.vecchio .pip { stroke-dasharray: 2 2; }
 .righe li.vecchio .nome-figlio { color: var(--tenue); }
 .avviso { margin: 6px 12px 0; border: 1px solid var(--ambra); color: var(--ambra); padding: 4px 9px; background: var(--avviso-f); font-size: 11.5px; }

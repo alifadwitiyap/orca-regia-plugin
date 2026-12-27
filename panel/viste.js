@@ -1923,7 +1923,8 @@ function scrivania(a, ora, n = 0, fotoBot = new Map(), q = null, prove = null) {
   const relazione = q?.relazioni?.get(a.chiave)
   const relazioneHtml = relazione ? `<span class="relazione">${relazione.supervisor ? `${e(T.ufficio.supervisor)}: ${e(relazione.supervisor)}` : ''}${relazione.workers?.length ? `${relazione.supervisor ? ' · ' : ''}${e(T.ufficio.workers)}: ${relazione.workers.map(e).join(', ')}` : ''}</span>` : ''
   const fa = a.stato === 'aspetta te' && a.domanda ? a.domanda : a.dettaglio
-  return `<li class="${relazione?.supervisor ? 'worker-node' : 'supervisor-node'}"><button type="button" class="scrivania carta c-${k} ${k}${viva ? ' viva' : ' ferma'}${a.insieme ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}"${apri({ percorso: a.cartella, terminale: a.terminale, server: a.server })}>
+  const chiudi = a.terminale ? ` data-close="${e(JSON.stringify({ terminale: a.terminale }))}" data-close-active="${viva ? '1' : '0'}"` : ''
+  return `<li class="${relazione?.supervisor ? 'worker-node' : 'supervisor-node'}"><button type="button" class="scrivania carta c-${k} ${k}${viva ? ' viva' : ' ferma'}${a.insieme ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}"${chiudi}${apri({ percorso: a.cartella, terminale: a.terminale, server: a.server })}>
     <span class="tag">${nn(n)} ${e(tipo)}${peran ? ` · ${e(peran)}` : a.ruolo ? ` · ${e(a.ruolo)}` : ''}</span>
     <span class="chi">${ritratto({ nome: a.nome, bot: a.bot, ...fotoBot.get(a.nome.toLowerCase()), ...cartDi(a, q), sbx: prove, ctx: ctxDi(a) })}
       <span class="nome taglia">${suServer(a)}${e(nomeBreve(a))}</span>${numeroCtx(a)}

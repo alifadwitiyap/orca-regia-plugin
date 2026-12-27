@@ -1183,6 +1183,16 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     return tutto()
   })
   orca.panels.handle('regia.apri', (bersaglio) => apri(bersaglio))
+  orca.panels.handle('regia.chiudi', async (bersaglio) => {
+    const terminale = typeof bersaglio?.terminale === 'string' && /^[\w:.-]{1,120}$/.test(bersaglio.terminale) ? bersaglio.terminale : ''
+    if (!terminale) return { chiuso: false, motivo: 'Cannot close this terminal.' }
+    try {
+      await orca.host.call('terminal.close', { terminalId: terminale })
+      return { chiuso: true }
+    } catch (errore) {
+      return { chiuso: false, motivo: messaggio(errore) }
+    }
+  })
   const agenteStanza = async () => {
     const agente = await orca.settings.get('emptyRoomAgent')
     return typeof agente === 'string' && agente ? agente : 'codex'
