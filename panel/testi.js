@@ -477,6 +477,7 @@ const TESTI = {
     mapAria: (stanze, agenti) => `Office map: ${stanze}, ${agenti}. Avatars can be clicked.`,
     openChat: 'open chat',
     openTerminal: 'open terminal',
+    ctrlClose: 'Ctrl-click to close',
     openInOrca: 'open in Orca',
     noTab: 'Orca has no tab to open for this agent.',
     closeCard: 'Close the card',

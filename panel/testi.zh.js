@@ -458,6 +458,7 @@ export const ZH = {
     mapAria: (stanze, agenti) => `办公室地图：${stanze}，${agenti}。头像可以点击。`,
     openChat: '打开聊天',
     openTerminal: '打开终端',
+    ctrlClose: '按 Ctrl 点击关闭',
     openInOrca: '在 Orca 中打开',
     noTab: 'Orca 没有可以为这个智能体打开的标签页。',
     closeCard: '关闭卡片',

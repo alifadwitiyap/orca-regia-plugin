@@ -2241,6 +2241,13 @@ test('Office Ctrl-close closes an agent terminal through the worker handler', as
   assert.equal((await worker.request('regia.chiudi', { terminale: 'bad id' })).chiuso, false)
 })
 
+test('Office map avatars expose the Ctrl-close target for terminal agents', async () => {
+  const V = await import('../panel/viste.js')
+  const html = V.ufficio(quadro(), NOW, {})
+  assert.match(html, /data-close="\{&quot;terminale&quot;:/)
+  assert.match(html, /Ctrl-click to close/)
+})
+
 test('choices, no bot picked: a click sends nothing; the panel copies the answer and opens the chat', async () => {
   const f = finte()
   const { worker } = await monta(f)
