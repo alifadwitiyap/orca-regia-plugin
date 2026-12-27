@@ -2026,7 +2026,7 @@ export function ufficio(q, ora, vista = {}) {
   }
   if (!stanze.length) return `${filtri}${modo}<p class="niente">${T.ufficio.noAgents}</p>${vuoteHtml}`
   const scelto = vista.scelto ? stanze.flatMap((x) => x.agenti.map((a) => ({ a, stanza: x.recinto ? a.casaSua : x.nome }))).find((x) => x.a.chiave === vista.scelto && !x.a.esce && !x.a.ospite) : null
-  const dati = { q, ora, fotoBot, entrati: vista.entrati || [], passati: vista.passati || [], scelto: scelto ? scelto.a.chiave : '', prova: vista.prova || '' }
+  const dati = { q, ora, fotoBot, ...rapportiUfficio(progetti, q.bot), entrati: vista.entrati || [], passati: vista.passati || [], scelto: scelto ? scelto.a.chiave : '', prova: vista.prova || '' }
   return `${filtri}${modo}
     <figure class="mappa">${mappa(stanze, false, dati)}${mappa(stanze, true, dati)}</figure>
     <div class="legenda mappa-legenda">
@@ -2050,6 +2050,44 @@ export function ufficio(q, ora, vista = {}) {
  * avatar solo, che porta la sua chat più attiva: la chiave è il bot, così non esce e rientra quando cambia chat.
  */
 export const chiaveAgente = (a, progetto) => (a.bot ? `bot:${progetto}/${a.nome}` : a.terminale || `${progetto}/${a.nome}/${a.cartella || ''}`)
+
+// Si risolve prima dei filtri: un terminale identifica il figlio, la cartella basta solo se il candidato è unico.
+function rapportiUfficio(progetti, bot) {
+  const agenti = progetti.flatMap((p) => p.agenti.map((a) => ({ a, chiave: chiaveAgente(a, p.daStanza || p.nome) })))
+  const viste = new Set(), duplicate = new Set()
+  for (const { chiave } of agenti) {
+    if (viste.has(chiave)) duplicate.add(chiave)
+    viste.add(chiave)
+  }
+  const chiaveDi = (a, chiave) => duplicate.has(chiave) ? JSON.stringify([chiave, a.server || '', a.cartella || '', a.terminale || '']) : chiave
+  const unica = (candidati) => candidati.length === 1 ? candidati[0] : undefined
+  const rapporti = new Map(), contesi = new Set()
+  for (const b of bot) {
+    if (b.server && !b.server.via) continue
+    const server = b.server?.via || '', nome = b.nome.toLowerCase()
+    const candidati = agenti.filter(({ a }) => a.bot && (a.server || '') === server)
+    const casa = b.casaPercorso || b.sessione?.percorso
+    const nomeUnico = unica(bot.filter((x) => (x.server?.via || '') === server && x.nome.toLowerCase() === nome))
+    const capo = (casa && unica(candidati.filter(({ a }) => a.cartella === casa)))
+      || (b.casa && unica(candidati.filter(({ a }) => a.cartella?.replace(/\\/g, '/').replace(/\/$/, '').endsWith('/.orca/bots/' + b.casa))))
+      || (nomeUnico && unica(candidati.filter(({ a }) => a.nome.toLowerCase() === nome)))
+    const da = capo ? chiaveDi(capo.a, capo.chiave) : `bot:${b.id}`
+    for (const figlio of b.figli || []) {
+      const apri = figlio.apri
+      if (!apri || figlio.tipo === 'sub') continue
+      const locali = agenti.filter(({ a }) => !a.bot && (a.server || '') === (apri.server || server))
+      const terminali = apri.terminale ? locali.filter(({ a }) => a.terminale === apri.terminale) : []
+      const trovato = unica(terminali.length > 1 ? terminali.filter(({ a }) => a.cartella === apri.percorso) : terminali)
+        || (!terminali.length && apri.percorso && unica(locali.filter(({ a }) => a.cartella === apri.percorso && (!apri.terminale || !a.terminale))))
+      if (!trovato) continue
+      const a = chiaveDi(trovato.a, trovato.chiave)
+      if (rapporti.has(a) && rapporti.get(a).botId !== b.id) contesi.add(a)
+      rapporti.set(a, { da, nome: capo?.a.nome || b.nome, botId: b.id, figlio, worker: trovato.a.ruolo === 'worker' || figlio.tipo === 'worker' })
+    }
+  }
+  for (const a of contesi) rapporti.delete(a)
+  return { chiaveDi, rapporti }
+}
 /** Il posto di una stanza, prima dell'alfabeto. */
 const postoStanza = (nome) => {
   const ordine = EDIZIONE.stanze || []
@@ -2115,6 +2153,9 @@ function avatarVivo(p, dati) {
 function avatar(p, stanza, id, dati) {
   const { a, x, y, lato: s } = p
   const ruolo = a.bot ? 'supervisor' : a.ruolo === 'worker' ? 'worker' : ''
+  const agente = !a.esce && !a.ospite ? dati.chiaveDi(a, a.chiave) : ''
+  const rapporto = dati.rapporti.get(agente), supervisor = rapporto?.worker ? rapporto : null
+  const report = agente ? ` data-report-agent="${e(agente)}"${supervisor?.da ? ` data-report-supervisor="${e(supervisor.da)}"` : ''}` : ''
   const ramo = a._ramo || ramoAgente(dati.q, a, { nome: stanza.nome })
   // Chi lavora e aspetta insieme: ambra con la nuvoletta, e alla scrivania coi tasti che battono e lo schermo acceso.
   const ins = a.esce ? null : a.insieme || null
@@ -2147,7 +2188,8 @@ function avatar(p, stanza, id, dati) {
   const ruoloMark = ruolo === 'supervisor' ? `<circle class="ruolo-mark supervisor-mark" cx="${x + s - 4}" cy="${y + 4}" r="2.5"/>` : ruolo === 'worker' ? `<rect class="ruolo-mark worker-mark" x="${x + s - 7}" y="${y + 1}" width="5" height="5"/>` : ''
   const diretto = !a.bot && a.terminale ? ` data-apri="${e(JSON.stringify({ percorso: a.cartella || null, terminale: a.terminale, ...(a.server ? { server: a.server } : {}) }))}"${premibile('av:' + a.chiave, T.ufficio.openTerminal)} title="${e(T.ufficio.openTerminal)}"` : ''
   const cosaApre = a.ospite ? ` data-prova="${e(pv.id)}"${premibile('av:' + a.chiave, T.sandbox.guestAria(a.nome))}` : diretto || ` data-scegli="${e(a.chiave)}"${premibile('av:' + a.chiave, T.ufficio.avatarAria(a.nome, tipo, ins ? T.stato.both(ins.lavora, ins.aspetta) : dici(a.stato), stanza.nome))}`
-  return `<g class="avatar c-${k}${ruolo ? ` ${ruolo}` : ''}${viva ? ' viva' : ' quieta'}${ins ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}${mossa}${dati.scelto === a.chiave ? ' scelto' : ''}"${a.esce ? ' aria-hidden="true"' : cosaApre}${info(dice)}>${tavolo}<rect class="sfondo" x="${x}" y="${y}" width="${s}" height="${s}"/>${faccia}<rect class="anello" x="${x}" y="${y}" width="${s}" height="${s}"/>${ruoloMark}${metro}${altrove}${nuvola}${sub}${nome}${presa}${lucch}</g>`
+  if (supervisor) dice.splice(1, 0, T.gerarchia.treeReportsTo(supervisor.nome))
+  return `<g class="avatar c-${k}${ruolo ? ` ${ruolo}` : ''}${viva ? ' viva' : ' quieta'}${ins ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}${mossa}${dati.scelto === a.chiave ? ' scelto' : ''}"${a.esce ? ' aria-hidden="true"' : cosaApre}${report}${info(dice)}>${tavolo}<rect class="sfondo" x="${x}" y="${y}" width="${s}" height="${s}"/>${faccia}<rect class="anello" x="${x}" y="${y}" width="${s}" height="${s}"/>${ruoloMark}${metro}${altrove}${nuvola}${sub}${nome}${presa}${lucch}</g>`
 }
 
 /**
@@ -2158,14 +2200,12 @@ function avatar(p, stanza, id, dati) {
 function mappa(stanze, largo, dati) {
   const id = largo ? 'ml' : 'ms'
   const pi = pianta(stanze, largo)
-  const dove = new Map(), perTerminale = new Map(), perCartella = new Map(), deiBot = new Map()
+  const dove = new Map(), deiBot = new Map()
   for (const st of pi.stanze) {
     for (const p of st.posti) {
       if (p.a.esce) continue
       const centro = [Math.round((p.x + p.lato / 2) * 10) / 10, Math.round((p.y + p.lato / 2) * 10) / 10]
-      dove.set(p.a.chiave, centro)
-      if (p.a.terminale) perTerminale.set(p.a.terminale, centro)
-      if (p.a.cartella) perCartella.set(p.a.cartella, centro)
+      if (!p.a.ospite) dove.set(dati.chiaveDi(p.a, p.a.chiave), centro)
       if (p.a.bot && !deiBot.has(p.a.nome.toLowerCase())) deiBot.set(p.a.nome.toLowerCase(), centro)
     }
   }
@@ -2176,26 +2216,22 @@ function mappa(stanze, largo, dati) {
     const suo = deiBot.get(b.nome.toLowerCase())
     if (capo && suo && b.vivo) fili.push([capo, suo, 'vivo', `${f.lead} ↔ ${b.nome}`, T.ufficio.msgActive(plurale(b.msg, ...T.n.message))])
   }
-  for (const b of dati.q.bot) {
-    const suo = deiBot.get(b.nome.toLowerCase())
-    for (const figlio of b.figli || []) {
-      const lui = figlio.apri
-        ? (figlio.apri.terminale && perTerminale.get(figlio.apri.terminale)) || (figlio.apri.percorso && perCartella.get(figlio.apri.percorso)) || null
-        : null
-      if (suo && lui) fili.push([suo, lui, figlio.stato === 'aspetta' ? 'aspetta' : figlio.stato === 'lavoro' ? 'vivo' : 'struktur', `${b.nome} → ${figlio.nome}`, `${TIPO_FIGLIO[figlio.tipo] || T.ufficio.agent} ${STATO_FIGLIO[figlio.stato]}`])
-    }
+  for (const [a, { da, nome, figlio, worker }] of dati.rapporti) {
+    const suo = dove.get(da), lui = dove.get(a)
+    const report = worker ? ` data-report-from="${e(da)}" data-report-to="${e(a)}"` : ''
+    if (suo && lui) fili.push([suo, lui, figlio.stato === 'aspetta' ? 'aspetta' : figlio.stato === 'lavoro' ? 'vivo' : 'struktur', `${nome} → ${figlio.nome}`, `${TIPO_FIGLIO[figlio.tipo] || T.ufficio.agent} ${STATO_FIGLIO[figlio.stato]}`, report])
   }
-  const impulsi = fili.map(([da, a, tono, chi, cosa]) => {
+  const impulsi = fili.map(([da, a, tono, chi, cosa, report = '']) => {
     const d = `M${da[0]} ${da[1]} L${a[0]} ${a[1]}`
-    return `<g class="impulso ${tono}"${info(chi, cosa)} aria-hidden="true"><path class="scia" d="${d}"/></g>`
+    return `<g class="impulso ${tono}"${info(chi, cosa)} aria-hidden="true"><path class="scia"${report} d="${d}"/></g>`
   }).join('')
   // La luce che percorre la scia sta in uno strato HTML sopra la mappa (la muove il compositore, e l'SVG non si
   // ridisegna): parte e arriva al bordo dei due avatar, sotto i quali prima spariva.
-  const luci = fili.map(([da, a, tono]) => {
+  const luci = fili.map(([da, a, tono, , , report = '']) => {
     const l = Math.hypot(a[0] - da[0], a[1] - da[1]), bordo = Math.min(13, l / 4), r = (v) => Math.round(v * 10) / 10
     if (!l || tono === 'struktur') return ''
     const x = da[0] + ((a[0] - da[0]) / l) * bordo, y = da[1] + ((a[1] - da[1]) / l) * bordo
-    return `<i class="pezzo impulso-v ${tono}" data-g="x:${r(x)} y:${r(y)} l:${r(l - 2 * bordo)} a:${r((Math.atan2(a[1] - da[1], a[0] - da[0]) * 180) / Math.PI)}"><i class="punto"></i></i>`
+    return `<i class="pezzo impulso-v ${tono}"${report} data-g="x:${r(x)} y:${r(y)} l:${r(l - 2 * bordo)} a:${r((Math.atan2(a[1] - da[1], a[0] - da[0]) * 180) / Math.PI)}"><i class="punto"></i></i>`
   }).join('')
   const stanza = (st, n) => {
     if (st.recinto) return recinto(st)

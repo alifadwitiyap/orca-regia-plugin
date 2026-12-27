@@ -1980,6 +1980,42 @@ test('worker, no sandbox: the folder is looked for once a round and nothing in i
   assert.deepEqual(await worker.request('regia.registro', { prova: 'anything' }), { stato: 'sconosciuta', nome: '', testo: '' })
 })
 
+test('Office map reporting links use agent identities and keep the filtered supervisor in the tooltip', async () => {
+  const V = await import('../panel/viste.js')
+  const q = quadro()
+  const atlas = q.bot.find((b) => b.nome === 'Atlas')!
+  const pixel = q.bot.find((b) => b.nome === 'Pixel')!
+  const agenti = q.progetti.flatMap((p) => p.agenti)
+  const capo = agenti.find((a) => a.bot && a.nome === 'Atlas')!
+  const r = agenti.find((a) => a.terminale === 'term_demo_rate')!
+  const s = agenti.find((a) => a.terminale === 'term_demo_sync')!
+  const terminale = agenti.find((a) => a.terminale === 'term_demo_notes')!
+  for (const b of q.bot) b.figli = []
+  for (const a of [r, s]) { a.nome = 'Worker'; a.ruolo = 'worker'; a.stato = 'aspetta te' }
+  terminale.ruolo = 'agent'
+  capo.stato = 'al lavoro'
+  const figlio = (a: typeof r): typeof atlas.figli[number] => ({
+    chiave: a.terminale!, nome: a.nome, tipo: 'worker', stato: 'aspetta', agente: '', da: null,
+    apri: { terminale: a.terminale, percorso: a.cartella },
+  })
+  atlas.figli = [figlio(r), { ...figlio(terminale), tipo: 'agente' }]
+  pixel.figli = [figlio(s)]
+  const html = V.ufficio(q, NOW)
+  const verso = (markup: string, agente: string) => [...markup.matchAll(new RegExp(`data-report-agent="${agente}" data-report-supervisor="([^"]+)"`, 'g'))].map((m) => m[1])
+  const [daAtlas, ...copie] = verso(html, 'term_demo_rate')
+  const [daPixel] = verso(html, 'term_demo_sync')
+  assert.ok(daAtlas && daPixel && daAtlas !== daPixel)
+  assert.deepEqual(copie, [daAtlas])
+  assert.deepEqual(verso(html, 'term_demo_sync'), [daPixel, daPixel])
+  assert.ok(html.includes(`data-report-from="${daAtlas}" data-report-to="term_demo_rate"`))
+  assert.ok(html.includes(`Atlas → ${terminale.nome}`))
+  assert.ok(!html.includes('data-report-to="term_demo_notes"'))
+  const filtrata = V.ufficio(q, NOW, { stato: 'aspetta te' })
+  assert.deepEqual(verso(filtrata, 'term_demo_rate'), [daAtlas, daAtlas])
+  assert.ok(filtrata.includes('reports to Atlas'))
+  assert.ok(!filtrata.includes(`data-report-from="${daAtlas}" data-report-to="term_demo_rate"`))
+})
+
 test('the sandbox, when it runs: a fenced room, a lock on who is inside, the counts, and the run card', async () => {
   const V = await import('../panel/viste.js')
   const sb = sandboxDemo()
