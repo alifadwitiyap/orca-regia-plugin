@@ -2141,7 +2141,7 @@ export function pianta(stanze, largo) {
       ...svegli.map((a, i) => ({ a, seduto: true, lato: POSTO.lato, sx: x + 5 + (i % perRiga) * POSTO.w, sy: y + 22 + Math.floor(i / perRiga) * altoPosto + (i && i % perRiga === 0 && a._ramo !== svegli[i - 1]._ramo ? 4 : 0) })).map((p) => ({ ...p, x: p.sx + (POSTO.w - POSTO.lato) / 2, y: p.sy + 16 })),
       ...quieti.map((a, i) => ({ a, seduto: false, lato: DIVANO.lato, sx: x + 5 + (i % perDivano) * DIVANO.w, sy: yDivano + Math.floor(i / perDivano) * DIVANO.w + (i && i % perDivano === 0 && a._ramo !== quieti[i - 1]._ramo ? 3 : 0) })).map((p) => ({ ...p, x: p.sx + 2, y: p.sy + 2 }))
     ]
-    return { nome: st.nome, schede: st.schede, x, y, w, h, yDivano: sedute ? yDivano : null, righeDivano: sedute, posti, ...(st.recinto ? { recinto: true, vive: st.vive || [], finite: st.finite || [], yScritte: yDivano + sedute * DIVANO.w + 9 } : {}) }
+    return { nome: st.nome, schede: st.schede, attivo: st.attivo, x, y, w, h, yDivano: sedute ? yDivano : null, righeDivano: sedute, posti, ...(st.recinto ? { recinto: true, vive: st.vive || [], finite: st.finite || [], yScritte: yDivano + sedute * DIVANO.w + 9 } : {}) }
   })
   return { W, H: Math.max(...alte), stanze: messe }
 }
