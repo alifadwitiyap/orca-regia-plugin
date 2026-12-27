@@ -349,6 +349,12 @@ export function argomentiDi(comando: NomeComando, bot?: string, server?: string)
   return [...modello, ...aServer(comando, server), '--json']
 }
 
+/** Chiude un terminale per handle, senza richiedere che il suo workspace sia quello attivo. */
+export function argomentiTerminaleChiudi(terminale: string, server?: string): string[] {
+  if (!/^[\w:.-]{1,120}$/.test(terminale)) throw new Error('invalid terminal handle')
+  return ['terminal', 'close', '--terminal', terminale, ...aServer('terminal close', server), '--json']
+}
+
 /** Gli argomenti di `sforzo` (`worker-show`) per la consegna `consegna`: un id che non è un id di consegna lo ferma. */
 export function argomentiSforzo(consegna: string): string[] {
   if (!ID_CONSEGNA.test(consegna)) throw new Error('invalid dispatch id for sforzo')

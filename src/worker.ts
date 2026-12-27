@@ -14,7 +14,7 @@
 // I server Orca abbinati si leggono solo se nel menu «Paired servers» del pannello se ne sceglie uno, o tutti. Quello
 // che riguarda un bot di un server (la domanda riletta, la scelta mandata, la scheda aperta) va a quel server, o niente.
 import type { OrcaWorkerApi } from 'orca/worker'
-import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiAgentiInstallati, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
+import { apriChat, argomentiTerminaleChiudi, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiAgentiInstallati, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
 import { attesaNuove, barre, botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, testoAvviso, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
 import { EDIZIONE } from './edizione'
 import { impostazioniDa, NOME, type Impostazioni } from './opzioni'
@@ -1186,11 +1186,20 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   orca.panels.handle('regia.chiudi', async (bersaglio) => {
     const terminale = typeof bersaglio?.terminale === 'string' && /^[\w:.-]{1,120}$/.test(bersaglio.terminale) ? bersaglio.terminale : ''
     if (!terminale) return { chiuso: false, motivo: 'Cannot close this terminal.' }
+    let cliMotivo = ''
+    try {
+      const imp = await leggiImpostazioni()
+      const risposta = JSON.parse(await dip.lancia(eseguibileBuono(dip, imp.orca, memoria), argomentiTerminaleChiudi(terminale, bersaglio?.server), 10_000))
+      if (risposta?.ok && risposta.result?.closed !== false) return { chiuso: true }
+      cliMotivo = String(risposta?.error?.message ?? 'Orca could not close that terminal.')
+    } catch (errore) {
+      cliMotivo = messaggio(errore)
+    }
     try {
       await orca.host.call('terminal.close', { terminalId: terminale })
       return { chiuso: true }
     } catch (errore) {
-      return { chiuso: false, motivo: messaggio(errore) }
+      return { chiuso: false, motivo: cliMotivo || messaggio(errore) }
     }
   })
   const agenteStanza = async () => {

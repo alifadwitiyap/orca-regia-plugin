@@ -1923,7 +1923,7 @@ function scrivania(a, ora, n = 0, fotoBot = new Map(), q = null, prove = null) {
   const relazione = q?.relazioni?.get(a.chiave)
   const relazioneHtml = relazione ? `<span class="relazione">${relazione.supervisor ? `${e(T.ufficio.supervisor)}: ${e(relazione.supervisor)}` : ''}${relazione.workers?.length ? `${relazione.supervisor ? ' · ' : ''}${e(T.ufficio.workers)}: ${relazione.workers.map(e).join(', ')}` : ''}</span>` : ''
   const fa = a.stato === 'aspetta te' && a.domanda ? a.domanda : a.dettaglio
-  const chiudi = a.terminale ? ` data-close="${e(JSON.stringify({ terminale: a.terminale }))}" data-close-active="${viva ? '1' : '0'}"` : ''
+  const chiudi = a.terminale ? ` data-close="${e(JSON.stringify({ terminale: a.terminale, ...(a.server ? { server: a.server } : {}) }))}" data-close-active="${viva ? '1' : '0'}"` : ''
   return `<li class="${relazione?.supervisor ? 'worker-node' : 'supervisor-node'}"><button type="button" class="scrivania carta c-${k} ${k}${viva ? ' viva' : ' ferma'}${a.insieme ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}"${chiudi}${apri({ percorso: a.cartella, terminale: a.terminale, server: a.server })}>
     <span class="tag">${nn(n)} ${e(tipo)}${peran ? ` · ${e(peran)}` : a.ruolo ? ` · ${e(a.ruolo)}` : ''}</span>
     <span class="chi">${ritratto({ nome: a.nome, bot: a.bot, ...fotoBot.get(a.nome.toLowerCase()), ...cartDi(a, q), sbx: prove, ctx: ctxDi(a) })}
@@ -2198,7 +2198,7 @@ function avatar(p, stanza, id, dati) {
   const ruoloMark = ruolo === 'supervisor' ? `<circle class="ruolo-mark supervisor-mark" cx="${x + s - 4}" cy="${y + 4}" r="2.5"/>` : ruolo === 'worker' ? `<rect class="ruolo-mark worker-mark" x="${x + s - 7}" y="${y + 1}" width="5" height="5"/>` : ''
   const diretto = a.terminale ? (() => {
     const bersaglio = JSON.stringify({ percorso: a.cartella || null, terminale: a.terminale, ...(a.server ? { server: a.server } : {}) })
-    const chiudi = JSON.stringify({ terminale: a.terminale })
+    const chiudi = JSON.stringify({ terminale: a.terminale, ...(a.server ? { server: a.server } : {}) })
     return ` data-apri="${e(bersaglio)}" data-close="${e(chiudi)}" data-close-active="${viva ? '1' : '0'}"${premibile('av:' + a.chiave, T.ufficio.openTerminal)} title="${e(`${T.ufficio.openTerminal} · ${T.ufficio.ctrlClose}`)}"`
   })() : ''
   const cosaApre = a.ospite ? ` data-prova="${e(pv.id)}"${premibile('av:' + a.chiave, T.sandbox.guestAria(a.nome))}` : diretto || ` data-scegli="${e(a.chiave)}"${premibile('av:' + a.chiave, T.ufficio.avatarAria(a.nome, tipo, ins ? T.stato.both(ins.lavora, ins.aspetta) : dici(a.stato), stanza.nome))}`
