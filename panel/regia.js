@@ -105,12 +105,12 @@ function metti(el, html, chiave) {
   else modelli.delete(chiave)
   for (const [nome, alto] of scorsi) for (const r of el.querySelectorAll('[data-scorre]')) if (r.dataset.scorre === nome) r.scrollTop = alto
   if (fuoco) [...el.querySelectorAll('[data-k]')].find((x) => x.dataset.k === fuoco && x.getClientRects().length)?.focus({ preventScroll: true })
-  if (chiave === 'vista') nascondiFumetto()
   if (chiave === 'vista') mostraScavalchi()
   // Una foto profilo che non si è caricata non viene ritentata a ogni giro: resta l'icona disegnata.
   for (const f of el.querySelectorAll('[data-foto]')) if (rotte.has(sorgente(f))) f.classList.add('rotta')
   vesti(el)
   misura(el)
+  if (chiave === 'vista') riprendiRapporti()
 }
 
 /**
@@ -869,6 +869,67 @@ document.addEventListener('pointerleave', () => scavalcoCambia('mouse', ''))
 document.addEventListener('focusin', (evento) => scavalcoCambia('fuoco', evento.target instanceof Element && evento.target.matches(':focus-visible') ? scavalcoDi(evento.target) : ''))
 document.addEventListener('focusout', () => scavalcoCambia('fuoco', ''))
 
+// ---------- i rapporti diretti della mappa ----------
+const avatarRapporti = (el) => el instanceof Element ? el.closest('#vista .mappa .avatar[data-report-agent]') : null
+let sopraRapporti = null
+let puntoRapporti = null
+let fuocoRapporti = ''
+let mappaRapporti = null
+
+function avatarAlFuoco() {
+  const fuoco = avatarRapporti(document.activeElement)
+  return fuoco?.dataset.reportAgent === fuocoRapporti && fuoco.matches(':focus-visible') ? fuoco : null
+}
+
+function mostraRapporti() {
+  const el = sopraRapporti || avatarAlFuoco()
+  const svg = el?.ownerSVGElement
+  if (svg !== mappaRapporti) mappaRapporti?.classList.remove('rapporti-in-vista')
+  mappaRapporti = svg
+  if (!svg) return null
+  const agente = el.dataset.reportAgent, capo = el.dataset.reportSupervisor
+  const avatar = [...svg.querySelectorAll('.avatar[data-report-agent]')]
+  const suoi = avatar.filter((a) => capo ? a.dataset.reportAgent === capo : a.dataset.reportSupervisor === agente)
+  const attivo = Boolean(capo || suoi.length)
+  svg.classList.toggle('rapporti-in-vista', attivo)
+  for (const a of avatar) a.classList.toggle('rapporto-in-rilievo', attivo && (a === el || suoi.includes(a)))
+  const tracce = svg.querySelectorAll('.scia[data-report-from]')
+  const luci = svg.nextElementSibling?.querySelectorAll('.impulso-v[data-report-from]') ?? []
+  for (const f of [...tracce, ...luci]) {
+    const { reportFrom, reportTo } = f.dataset
+    f.classList.toggle('rapporto-in-rilievo', attivo && (capo ? reportFrom === capo && reportTo === agente : reportFrom === agente))
+  }
+  return el
+}
+
+function riprendiRapporti() {
+  if (puntoRapporti) {
+    const { x, y, agente } = puntoRapporti
+    const el = avatarRapporti(document.elementFromPoint(x, y))
+    if (el?.dataset.reportAgent === agente) sopraRapporti = el
+    else sopraRapporti = puntoRapporti = null
+  }
+  if (avatarRapporti(document.activeElement)?.dataset.reportAgent !== fuocoRapporti) fuocoRapporti = ''
+  const el = mostraRapporti()
+  if (!el?.hasAttribute('data-info')) return nascondiFumetto()
+  if (puntoRapporti) {
+    mostraFumetto(el)
+    mettiFumetto(puntoRapporti.x, puntoRapporti.y)
+  } else fumettoAlFuoco(el)
+}
+
+function passaSuRapporto(evento, bersaglio) {
+  if (evento.pointerType === 'touch') return
+  const el = avatarRapporti(bersaglio)
+  puntoRapporti = el ? { x: evento.clientX, y: evento.clientY, agente: el.dataset.reportAgent } : null
+  if (el === sopraRapporti) return
+  sopraRapporti = el
+  mostraRapporti()
+}
+document.addEventListener('pointerover', (evento) => passaSuRapporto(evento, evento.target))
+document.addEventListener('pointerout', (evento) => passaSuRapporto(evento, evento.relatedTarget))
+document.addEventListener('pointercancel', (evento) => passaSuRapporto(evento, null))
+
 // ---------- il riquadro al passaggio del mouse (e col fuoco da tastiera) ----------
 // Il testo è in data-info, una riga per riga: la prima fa da titolo. Si scrive con textContent.
 const fumetto = document.createElement('div')
@@ -877,6 +938,7 @@ fumetto.setAttribute('role', 'tooltip')
 fumetto.hidden = true
 document.body.append(fumetto)
 let sotto = null
+let testoSotto = ''
 
 function nascondiFumetto() {
   sotto = null
@@ -889,9 +951,11 @@ function mettiFumetto(x, y, sopraDi = y) {
   fumetto.style.top = Math.max(4, giu ? y + 16 : sopraDi - a - 10) + 'px'
 }
 function mostraFumetto(el) {
-  if (sotto === el) return
+  const testo = el.dataset.info
+  if (sotto === el && testoSotto === testo) return
   sotto = el
-  fumetto.replaceChildren(...el.dataset.info.split('\n').map((riga, i) => {
+  testoSotto = testo
+  fumetto.replaceChildren(...testo.split('\n').map((riga, i) => {
     const r = document.createElement(i ? 'span' : 'b')
     r.textContent = riga
     if (riga.startsWith(T.click)) r.className = 'fa'
@@ -902,20 +966,43 @@ function mostraFumetto(el) {
 const conInfo = (bersaglio) => (bersaglio instanceof Element ? bersaglio.closest('[data-info]') : null)
 document.addEventListener('pointermove', (evento) => {
   if (evento.pointerType === 'touch') return
+  passaSuRapporto(evento, evento.target)
   const el = conInfo(evento.target)
-  if (!el) return void (sotto && !sotto.matches(':focus-visible') && nascondiFumetto())
+  if (!el) {
+    const fuoco = avatarAlFuoco()
+    if (fuoco?.hasAttribute('data-info')) fumettoAlFuoco(fuoco)
+    else if (sotto && !sotto.matches(':focus-visible')) nascondiFumetto()
+    return
+  }
   mostraFumetto(el)
   mettiFumetto(evento.clientX, evento.clientY)
 })
-document.addEventListener('pointerleave', nascondiFumetto)
-document.addEventListener('focusin', (evento) => {
-  const el = conInfo(evento.target)
-  if (!el || !el.matches(':focus-visible')) return
+document.addEventListener('pointerleave', (evento) => {
+  passaSuRapporto(evento, null)
+  nascondiFumetto()
+})
+function fumettoAlFuoco(el) {
   mostraFumetto(el)
   const r = el.getBoundingClientRect()
   mettiFumetto(r.left + r.width / 2 - fumetto.offsetWidth / 2 - 12, r.bottom - 8, r.top)
+}
+document.addEventListener('focusin', (evento) => {
+  const avatar = avatarRapporti(evento.target)
+  fuocoRapporti = avatar?.matches(':focus-visible') ? avatar.dataset.reportAgent : ''
+  mostraRapporti()
+  const el = conInfo(evento.target)
+  if (!el || !el.matches(':focus-visible') || (avatar && sopraRapporti)) return
+  fumettoAlFuoco(el)
 })
-document.addEventListener('focusout', nascondiFumetto)
+document.addEventListener('focusout', (evento) => {
+  if (!sopraRapporti) nascondiFumetto()
+  if (!fuocoRapporti || !avatarRapporti(evento.target)) return
+  queueMicrotask(() => {
+    if (avatarRapporti(document.activeElement)?.dataset.reportAgent === fuocoRapporti) return
+    fuocoRapporti = ''
+    mostraRapporti()
+  })
+})
 addEventListener('scroll', nascondiFumetto, { passive: true })
 
 // A pagina nascosta (un'altra scheda, la finestra ridotta a icona, lo schermo spento) non si legge e non si

@@ -758,6 +758,17 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .avatar:focus-visible { outline: 1.5px solid var(--testo); outline-offset: 2px; }
 .avatar.entra { animation: entra 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .avatar.esce { animation: esce-a 1.2s ease-in both; pointer-events: none; }
+/* I cartellini, i segni di ruolo e le nuvolette mantengono la loro opacità. */
+.mappa .avatar[data-report-agent] > :is(.sfondo, .volto, .ritratto, .anello, .tavolo, .schermo),
+.mappa .impulso, .mappa .impulso-v, .mappa .scia[data-report-from] { transition: opacity 120ms ease-out; }
+.mappa .rapporti-in-vista .avatar[data-report-agent]:not(.rapporto-in-rilievo) > :is(.sfondo, .volto, .ritratto, .anello, .tavolo, .schermo) { opacity: 0.68; }
+.mappa .rapporti-in-vista .avatar[data-report-agent].stato-vecchio:not(.rapporto-in-rilievo) > :is(.volto, .anello, .tavolo, .schermo) { opacity: 0.3; }
+.mappa .rapporti-in-vista .avatar.rapporto-in-rilievo { opacity: 1; }
+.mappa .rapporti-in-vista .avatar.rapporto-in-rilievo .anello { stroke: color-mix(in srgb, var(--c) 65%, var(--testo)); }
+.mappa .rapporti-in-vista .impulso:not(:has(.rapporto-in-rilievo)),
+.mappa .rapporti-in-vista + .strato .impulso-v:not(.rapporto-in-rilievo) { opacity: 0.65; }
+.mappa .rapporti-in-vista .scia[data-report-from].rapporto-in-rilievo { stroke: var(--menta); opacity: 1; }
+.mappa > .stretto.rapporti-in-vista .scia[data-report-from].rapporto-in-rilievo { stroke-dasharray: none; }
 /* A scatti, ma scritti nei fotogrammi e non con steps(), che WebKit anima sul filo principale. */
 @keyframes batte-t { 0%, 32.99% { opacity: 0.25; } 33%, 100% { opacity: 1; } }
 @keyframes dondola { 50% { transform: translateY(calc(-2 * var(--u))); } }
