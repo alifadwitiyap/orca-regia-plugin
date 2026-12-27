@@ -705,6 +705,12 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .mappa svg { display: block; width: 100%; height: auto; overflow: visible; }
 .mappa > .largo { display: none; }
 .stanza-m .muro { fill: var(--pan); stroke: var(--riga); stroke-width: 1.5; }
+.stanza-m.corrente .muro { stroke: var(--menta); stroke-width: 2; }
+.stanza-m.corrente .workspace-current-dot { fill: var(--menta); }
+.spazio-attivo { display: flex; align-items: center; gap: 6px; margin: 8px 0; color: var(--testo); font-size: 11.5px; }
+.spazio-attivo i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--menta); box-shadow: 0 0 0 2px var(--menta2); }
+.spazio-attivo span { color: var(--tenue); }
+.stanza.corrente { border-color: var(--menta2); }
 .stanza-m.viva .muro { stroke: var(--menta2); }
 .stanza-m .pavimento { stroke: none; pointer-events: none; }
 .punto-p { fill: var(--riga2); }

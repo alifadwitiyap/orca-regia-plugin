@@ -2250,6 +2250,14 @@ test('Office map avatars expose the Ctrl-close target for terminal agents', asyn
   assert.match(html, /Ctrl-click to close/)
 })
 
+test('Office marks the focused workspace room without changing the map geometry', async () => {
+  const V = await import('../panel/viste.js')
+  const q = quadro()
+  const html = V.ufficio({ ...q, workspaceAttivo: { id: 'focused', nome: 'not-in-office', ramo: '', percorso: '' } }, NOW, {})
+  assert.match(html, /Current workspace/)
+  assert.match(html, /This workspace is not represented by an Office avatar\./)
+})
+
 test('choices, no bot picked: a click sends nothing; the panel copies the answer and opens the chat', async () => {
   const f = finte()
   const { worker } = await monta(f)

@@ -1702,6 +1702,7 @@ export type Ingressi = {
   sandbox?: { prove: Prova[] } | null
   /** I team corretti a mano, i legami tra bot già visti e la gerarchia del costruttore, dallo storage del plugin. */
   squadre?: Squadre
+  workspaceAttivo?: Quadro['workspaceAttivo']
 }
 
 export function componi(x: Ingressi): Quadro {
@@ -1834,6 +1835,7 @@ export function componi(x: Ingressi): Quadro {
   const agenti = ufficio.flatMap((p) => p.agenti)
   return {
     quando: x.adesso,
+    ...(x.workspaceAttivo ? { workspaceAttivo: x.workspaceAttivo } : {}),
     ...(completo?.quadro ?? {}),
     ...squadreDi(bot, cli?.messaggi ?? [], x.squadre),
     fermo: Boolean(x.fermo),

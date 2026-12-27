@@ -1952,8 +1952,10 @@ export function ufficio(q, ora, vista = {}) {
   const stati = ['al lavoro', 'aspetta te', 'errore', 'finito', 'fermo'].filter(conta)
   const ordine = (x, y) => (PESO[x.stato] ?? 9) - (PESO[y.stato] ?? 9) || (x.daSecondi ?? 0) - (y.daSecondi ?? 0)
   const progetti = stanzePerTeam(q)
+  const attivo = q.workspaceAttivo
+  const stanzaAttiva = (p) => Boolean(attivo && (p.nome === attivo.nome || p.daStanza === attivo.nome || p.schede.includes(attivo.nome) || q.schede.some((s) => s.progetto === (p.daStanza || p.nome) && (s.nome === attivo.nome || (attivo.ramo && s.ramo === attivo.ramo)))))
   const piene = progetti
-    .map((p) => ({ ...p, tutti: p.agenti.length, agenti: p.agenti.filter((a) => (!filtro || a.stato === filtro) && (!fornitore || fornitoreDi(a) === fornitore)).sort(ordine).map((a) => ({ ...insieme(a), chiave: chiaveAgente(a, p.daStanza || p.nome) })) }))
+    .map((p) => ({ ...p, tutti: p.agenti.length, attivo: stanzaAttiva(p), agenti: p.agenti.filter((a) => (!filtro || a.stato === filtro) && (!fornitore || fornitoreDi(a) === fornitore)).sort(ordine).map((a) => ({ ...insieme(a), chiave: chiaveAgente(a, p.daStanza || p.nome) })) }))
     .filter((p) => p.agenti.length)
     .sort((x, y) => ordine(x.agenti[0], y.agenti[0]))
   const vuote = progetti.filter((p) => !p.agenti.length)
@@ -1986,6 +1988,8 @@ export function ufficio(q, ora, vista = {}) {
   const cercaStanza = vista.cercaStanza ?? ''
   const queryStanza = cercaStanza.trim().toLowerCase()
   const trovate = queryStanza ? vuote.filter((p) => p.nome.toLowerCase().includes(queryStanza)) : vuote
+  const spazioInOffice = Boolean(attivo && progetti.some(stanzaAttiva))
+  const statoSpazio = attivo && !spazioInOffice ? `<p class="spazio-attivo" role="status"><i></i>${e(T.ufficio.currentWorkspace)} · ${e(attivo.nome || attivo.ramo)}<span>${e(T.ufficio.workspaceNotInOffice)}</span></p>` : ''
   const vuoteHtml = vuote.length
     ? `<details class="vuote-dropdown"><summary>${T.ufficio.emptyRooms} <small class="num">${vuote.length}</small></summary>
     <input type="search" class="cerca-stanza" data-k="cerca-stanza" maxlength="120" aria-label="${e(T.ufficio.searchEmptyRooms)}" placeholder="${e(T.ufficio.searchEmptyRooms)}" value="${e(cercaStanza)}">
@@ -1997,13 +2001,13 @@ export function ufficio(q, ora, vista = {}) {
     : ''
   if (vista.lista) {
     return `${filtri}${modo}
-    <div class="uffici">${conSandbox ? `<fieldset class="stanza recinto"><legend><span class="t">${lucchetto()}${T.sandbox.room}</span> <span>${sbx.vive.length ? T.sandbox.nRunning(sbx.vive.length) : T.sandbox.nobody}${sbx.bloccati ? `, ${T.sandbox.blockedN(sbx.bloccati)}` : ''}</span></legend><ul class="prove">${[...sbx.vive, ...sbx.finite].map((p) => rigaProva(p, ora, vista.prova)).join('')}</ul></fieldset>` : ''}${piene.map((p, i) => `<fieldset class="stanza"><legend><span class="t">${nn(i)} ${e(p.nome)}</span> <span>${plurale(p.tutti, ...T.n.agent)}, ${plurale(p.schede.length, ...T.n.tab)}</span></legend><ul class="scrivanie">${agentiConAlbero(p.agenti).map((a, j) => scrivania(a, ora, j, fotoBot, q, sbx.perAgente.get(a.chiave))).join('')}</ul></fieldset>`).join('') || (conSandbox ? '' : `<p class="niente">${T.ufficio.noAgents}</p>`)}</div>
+    ${statoSpazio}<div class="uffici">${conSandbox ? `<fieldset class="stanza recinto"><legend><span class="t">${lucchetto()}${T.sandbox.room}</span> <span>${sbx.vive.length ? T.sandbox.nRunning(sbx.vive.length) : T.sandbox.nobody}${sbx.bloccati ? `, ${T.sandbox.blockedN(sbx.bloccati)}` : ''}</span></legend><ul class="prove">${[...sbx.vive, ...sbx.finite].map((p) => rigaProva(p, ora, vista.prova)).join('')}</ul></fieldset>` : ''}${piene.map((p, i) => `<fieldset class="stanza${stanzaAttiva(p) ? ' corrente' : ''}"><legend><span class="t">${nn(i)} ${e(p.nome)}</span> <span>${plurale(p.tutti, ...T.n.agent)}, ${plurale(p.schede.length, ...T.n.tab)}</span></legend><ul class="scrivanie">${agentiConAlbero(p.agenti).map((a, j) => scrivania(a, ora, j, fotoBot, q, sbx.perAgente.get(a.chiave))).join('')}</ul></fieldset>`).join('') || (conSandbox ? '' : `<p class="niente">${T.ufficio.noAgents}</p>`)}</div>
     ${vuoteHtml}
     ${vuote.length ? '' : comeSiLegge(help)}`
   }
   const stanze = piene.map((p) => {
     const agenti = [...p.agenti].sort((a, b) => ramoAgente(q, a, p).localeCompare(ramoAgente(q, b, p)) || ordine(a, b))
-    return { nome: p.nome, daStanza: p.daStanza || p.nome, schede: p.schede.length, agenti: agenti.map((a) => ({ ...a, _ramo: ramoAgente(q, a, p), chiave: chiaveAgente(a, p.daStanza || p.nome) })) }
+    return { nome: p.nome, daStanza: p.daStanza || p.nome, schede: p.schede.length, attivo: stanzaAttiva(p), agenti: agenti.map((a) => ({ ...a, _ramo: ramoAgente(q, a, p), chiave: chiaveAgente(a, p.daStanza || p.nome) })) }
   }).sort((x, y) => postoStanza(x.nome) - postoStanza(y.nome) || x.nome.localeCompare(y.nome))
   // Chi è appena uscito resta un attimo nella sua stanza, per andarsene con la sua animazione.
   for (const u of vista.partiti || []) {
@@ -2038,7 +2042,7 @@ export function ufficio(q, ora, vista = {}) {
   const scelto = vista.scelto ? stanze.flatMap((x) => x.agenti.map((a) => ({ a, stanza: x.recinto ? a.casaSua : x.nome }))).find((x) => x.a.chiave === vista.scelto && !x.a.esce && !x.a.ospite) : null
   const dati = { q, ora, fotoBot, ...rapportiUfficio(progetti, q.bot), entrati: vista.entrati || [], passati: vista.passati || [], scelto: scelto ? scelto.a.chiave : '', prova: vista.prova || '' }
   return `${filtri}${modo}
-    <figure class="mappa">${mappa(stanze, false, dati)}${mappa(stanze, true, dati)}</figure>
+    ${statoSpazio}<figure class="mappa">${mappa(stanze, false, dati)}${mappa(stanze, true, dati)}</figure>
     <div class="legenda mappa-legenda">
       <span class="c-lavoro"><i class="pip-l"></i>${T.ufficio.legend.working}</span>
       <span class="c-aspetta"><i class="pip-l"></i>${T.ufficio.legend.waiting}</span>
@@ -2254,7 +2258,7 @@ function mappa(stanze, largo, dati) {
     const porta = st.x + st.w / 2
     const divano = st.yDivano === null ? '' : `<rect class="divano" x="${st.x + 3}" y="${st.yDivano - 1}" width="${st.w - 6}" height="${st.righeDivano * DIVANO.w + 3}"/>`
     const ramoCards = ''
-    return `<g class="stanza-m${st.posti.some((p) => SVEGLIO(p.a)) ? ' viva' : ''}" data-stanza="${e(st.nome)}"><rect class="muro" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/><rect class="pavimento" x="${st.x + 1}" y="${st.y + 1}" width="${st.w - 2}" height="${st.h - 2}" fill="url(#pav-${id})"/><path class="porta" d="M${porta - 9} ${st.y + st.h} H${porta + 9}"/>${divano}<text class="nome-stanza" x="${st.x + 6}" y="${st.y + 13}">${e(tronca(`${nn(n)} ${st.nome}`, Math.floor((st.w - 30) / 6.9)))}</text><text class="conta-stanza" x="${st.x + st.w - 6}" y="${st.y + 13}" text-anchor="end">${st.posti.filter((p) => !p.a.esce).length}</text>${ramoCards}</g>`
+    return `<g class="stanza-m${st.attivo ? ' corrente' : ''}${st.posti.some((p) => SVEGLIO(p.a)) ? ' viva' : ''}" data-stanza="${e(st.nome)}"${st.attivo ? info(T.ufficio.currentWorkspace, dati.q.workspaceAttivo.nome || dati.q.workspaceAttivo.ramo) : ''}><rect class="muro" x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}"/><rect class="pavimento" x="${st.x + 1}" y="${st.y + 1}" width="${st.w - 2}" height="${st.h - 2}" fill="url(#pav-${id})"/><path class="porta" d="M${porta - 9} ${st.y + st.h} H${porta + 9}"/>${divano}${st.attivo ? `<circle class="workspace-current-dot" cx="${st.x + st.w - 13}" cy="${st.y + 10}" r="2.8"/>` : ''}<text class="nome-stanza" x="${st.x + 6}" y="${st.y + 13}">${e(tronca(`${nn(n)} ${st.nome}`, Math.floor((st.w - 30) / 6.9)))}</text><text class="conta-stanza" x="${st.x + st.w - 6}" y="${st.y + 13}" text-anchor="end">${st.posti.filter((p) => !p.a.esce).length}</text>${ramoCards}</g>`
   }
   // La stanza recintata: muro e, dentro, la rete tratteggiata; niente porta. Il lampo rosso è un rettangolo
   // che si accende e si spegne (solo opacità). Tutta la stanza si preme: apre la prova.

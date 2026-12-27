@@ -459,6 +459,8 @@ export const ZH = {
     openChat: '打开聊天',
     openTerminal: '打开终端',
     ctrlClose: '按 Ctrl 点击关闭',
+    currentWorkspace: '当前工作区',
+    workspaceNotInOffice: '这个工作区目前没有对应的 Office 头像。',
     openInOrca: '在 Orca 中打开',
     noTab: 'Orca 没有可以为这个智能体打开的标签页。',
     closeCard: '关闭卡片',

@@ -113,6 +113,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   let schedeApi: { id: string; path: string; host: string | null }[] = []
   const daApi = (w: any): { id: string; path: string; host: string | null } => ({ id: String(w.id), path: String(w.path), host: typeof w.hostId === 'string' ? w.hostId : null })
   let workspaces: any[] | null = null
+  let workspaceAttivo: Quadro['workspaceAttivo'] | null = null
   // Le foto profilo dei bot: restano le ultime lette se una lettura fallisce.
   let foto: FotoBot[] = []
   // Quelle dei bot che vivono su un server abbinato, da quello che l'Orca di qui si tiene da parte.
@@ -312,10 +313,25 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
         workspaces = null
       }
     }
+    try {
+      const contesto = await orca.host.call('workspace.readContext') as any
+      if (!contesto) workspaceAttivo = null
+      else {
+        const riga = (workspaces ?? []).find((w) => String(w.id) === String(contesto.workspaceId))
+        workspaceAttivo = {
+          id: String(contesto.workspaceId ?? ''),
+          nome: String(contesto.displayName ?? riga?.name ?? ''),
+          ramo: String(contesto.branch ?? riga?.branch ?? ''),
+          percorso: String(riga?.path ?? '')
+        }
+      }
+    } catch {
+      // Older Orca hosts do not expose the focused-workspace context.
+    }
 
     const automazioni = cli.parte ? null : ((await EDIZIONE.automazioni?.(orca)) ?? null)
 
-    const nuovo = componi({ ...inPiu, adesso, cli, motore, motoreSpento: !percorsoStato, api: { workspaces, automazioni }, botInArrivo: imp.botAttesi, foto: [...foto, ...fotoServer], casa: dip.casa, opzioni: imp, fermo: !imp.animazioni, sandbox, squadre: await caricaSquadre(conCli && !cli.errore && !cli.parte?.parziale) })
+    const nuovo = componi({ ...inPiu, adesso, cli, motore, motoreSpento: !percorsoStato, api: { workspaces, automazioni }, botInArrivo: imp.botAttesi, foto: [...foto, ...fotoServer], casa: dip.casa, opzioni: imp, fermo: !imp.animazioni, sandbox, workspaceAttivo: workspaceAttivo ?? undefined, squadre: await caricaSquadre(conCli && !cli.errore && !cli.parte?.parziale) })
     await segnaRegole(nuovo, adesso)
     if (!EDIZIONE.scelteAllaCoda) nuovo.invioScelte = destinoScelte(nuovo.bot, await caricaBotScelte())
     if (server) nuovo.serverScelto = server
@@ -1328,7 +1344,23 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   })
 
   for (const evento of ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'] as const) {
-    orca.events.on(evento, () => daEvento())
+    orca.events.on(evento, (payload: any) => {
+      if (evento === 'workspace.changed' && payload?.context) {
+        workspaceAttivo = { id: String(payload.context.workspaceId ?? ''), nome: String(payload.context.displayName ?? ''), ramo: String(payload.context.branch ?? ''), percorso: '' }
+        if (quadro) {
+          quadro = { ...quadro, workspaceAttivo: workspaceAttivo ?? undefined }
+          orca.panels.post('regia.cambiato', { quando: quadro.quando })
+        }
+      } else if (evento === 'workspace.changed' && payload?.context === null) {
+        workspaceAttivo = null
+        if (quadro) {
+          const { workspaceAttivo: _vecchio, ...senza } = quadro
+          quadro = senza
+          orca.panels.post('regia.cambiato', { quando: quadro.quando })
+        }
+      }
+      daEvento()
+    })
   }
   orca.settings.onDidChange?.(() => chiedi(true))
 

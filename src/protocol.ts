@@ -488,6 +488,8 @@ export type Quadro = {
   durataGiro?: number
   /** Le animazioni sono spente nelle impostazioni: il pannello si comporta come con «riduci movimento». */
   fermo: boolean
+  /** The workspace currently focused in Orca, when the host reports one. */
+  workspaceAttivo?: { id: string; nome: string; ramo: string; percorso: string }
   /**
    * La sandbox degli audit: le prove in corso e quelle appena finite. Manca del tutto dove la sandbox non
    * c'è (un'altra macchina, la versione per lo store): lì il pannello non mostra niente che la riguardi.

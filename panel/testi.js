@@ -478,6 +478,8 @@ const TESTI = {
     openChat: 'open chat',
     openTerminal: 'open terminal',
     ctrlClose: 'Ctrl-click to close',
+    currentWorkspace: 'Current workspace',
+    workspaceNotInOffice: 'This workspace is not represented by an Office avatar.',
     openInOrca: 'open in Orca',
     noTab: 'Orca has no tab to open for this agent.',
     closeCard: 'Close the card',
