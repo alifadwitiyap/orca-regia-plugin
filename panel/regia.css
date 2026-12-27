@@ -677,7 +677,18 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .vuote { display: flex; flex-wrap: wrap; gap: 4px 8px; }
 .vuote-dropdown { margin-top: 18px; }
 .vuote-dropdown summary { cursor: pointer; color: var(--tenue); }
+.cerca-stanza { display: block; width: 100%; margin: 6px 0 8px; padding: 4px 6px; font-size: 11.5px; color: var(--testo); background: var(--pan); border: 1px solid var(--riga); }
+.vuote-dropdown:not([open]) .cerca-stanza { display: none; }
+.cerca-stanza::placeholder, .stanza-nessuna { color: var(--tenue); }
+.stanza-nessuna { margin: 0; }
 .vuote-dropdown .nota { margin-top: 12px; }
+.vuote button.etichetta:hover, .vuote button.etichetta:focus-visible { color: var(--testo); border-color: var(--tenue); }
+.vuote button[aria-busy] { cursor: progress; }
+#scegli-scheda { max-width: min(42rem, 92vw); color: var(--testo); background: var(--fondo); border: 1px solid var(--riga); }
+#scegli-scheda::backdrop { background: rgb(0 0 0 / 45%); }
+#scegli-scheda form, #scegli-scheda-opzioni { display: grid; gap: 8px; }
+#scegli-scheda-opzioni button { text-align: left; overflow-wrap: anywhere; }
+#scegli-scheda form > button { justify-self: end; }
 .relazione { color: var(--tenue); }
 
 /* ---------- Office: la mappa dall'alto ----------

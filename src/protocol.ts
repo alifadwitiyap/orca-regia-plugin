@@ -554,6 +554,14 @@ declare module 'orca' {
     'regia.aggiorna': { output: Quadro }
     /** Porta Orca su una scheda o su un terminale. Non scrive niente. */
     'regia.apri': { input: Bersaglio; output: { aperto: boolean; come?: 'terminale' | 'scheda' | 'chat'; motivo?: string } }
+    'regia.stanza': {
+      input: { progetto: string; schede: string[]; workspace?: string }
+      output: { aperto: boolean; motivo?: string; opzioni?: { id: string; nome: string; dettaglio: string }[] }
+    }
+    'regia.agenteStanza': {
+      input: { agente?: string }
+      output: { agente: string; agenti: { id: string; nome: string }[]; motivo?: string }
+    }
     /** L'immagine caricata di un bot (per id), tra quelle già lette dalle case dei bot. Null: non ne ha. */
     'regia.foto': { input: { bot: string }; output: { impronta: string; url: string } | null }
     /**

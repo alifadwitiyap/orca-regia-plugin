@@ -1982,8 +1982,17 @@ export function ufficio(q, ora, vista = {}) {
     return radici.flatMap((a) => [a, ...figli(a)]).concat(agenti.filter((a) => !radici.includes(a) && !agenti.some((x) => figli(x).includes(a))))
   }
   const help = `${nota} ${T.ufficio.clickDesk}`
+  const cercaStanza = vista.cercaStanza ?? ''
+  const queryStanza = cercaStanza.trim().toLowerCase()
+  const trovate = queryStanza ? vuote.filter((p) => p.nome.toLowerCase().includes(queryStanza)) : vuote
   const vuoteHtml = vuote.length
-    ? `<details class="vuote-dropdown"><summary>${T.ufficio.emptyRooms} <small class="num">${vuote.length}</small></summary><div class="vuote">${vuote.map((p) => `<span class="etichetta">${e(p.nome)} · ${plurale(p.schede.length, ...T.n.tab)}</span>`).join('')}</div>${comeSiLegge(help)}</details>`
+    ? `<details class="vuote-dropdown"><summary>${T.ufficio.emptyRooms} <small class="num">${vuote.length}</small></summary>
+    <input type="search" class="cerca-stanza" data-k="cerca-stanza" maxlength="120" aria-label="${e(T.ufficio.searchEmptyRooms)}" placeholder="${e(T.ufficio.searchEmptyRooms)}" value="${e(cercaStanza)}">
+    <div class="vuote">${trovate.map((p) => {
+      const testo = `${e(p.nome)} · ${plurale(p.schede.length, ...T.n.tab)}`
+      const dati = e(JSON.stringify({ progetto: p.daStanza || p.nome, schede: p.schede }))
+      return p.schede.length ? `<button type="button" class="etichetta" data-stanza="${dati}" data-k="stanza:${e(p.nome)}">${testo}</button>` : `<span class="etichetta">${testo}</span>`
+    }).join('')}</div><p class="stanza-nessuna" role="status">${trovate.length ? '' : T.ufficio.noMatchingRooms}</p>${comeSiLegge(help)}</details>`
     : ''
   if (vista.lista) {
     return `${filtri}${modo}

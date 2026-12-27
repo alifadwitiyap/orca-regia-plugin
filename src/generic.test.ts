@@ -2006,6 +2006,18 @@ test('the sandbox, when it runs: a fenced room, a lock on who is inside, the cou
   assert.ok(finita.includes('sandbox · ended') && finita.includes('class="reg"') && finita.includes('<span class="no">   1   curl deny(1)'))
 })
 
+test('Office search filters empty room names inside the collapsed section in map and list', async () => {
+  const V = await import('../panel/viste.js')
+  const q = { ...quadro(), progetti: ['Home', 'Sonar'].map((nome) => ({ nome, schede: [nome], agenti: [] })) }
+  for (const lista of [false, true]) {
+    const html = V.ufficio(q, NOW, { cercaStanza: ' SON ', lista })
+    assert.match(html, /<details class="vuote-dropdown">[\s\S]*<input type="search"[^>]*value=" SON "/)
+    assert.match(html, />Sonar · 1 tab<\/button>/)
+    assert.doesNotMatch(html, />Home · 1 tab<\/button>/)
+    assert.match(V.ufficio(q, NOW, { cercaStanza: 'missing', lista }), /No rooms match your search/)
+  }
+})
+
 test('worker, with a sandbox: only its status files and, on request, a log of a run it knows', async () => {
   const s = demoSandbox(NOW)
   const files: Record<string, string> = { 'attive/notes.txt': 'not a status file', 'attive/half.json.tmp': '{' }
@@ -2128,15 +2140,59 @@ const DODICI = { item: `${ATLAS}:demo-12`, evento: 'ev-12', q: 0, o: 1 }
 /** The «Send choices to» menu set to a bot, as the plugin's storage keeps it. */
 const scelto = (b: { id: string; name: string }) => ({ 'scelte.bot': { id: b.id, nome: b.name } })
 
-test('the manifest adds nothing to what 0.8.4 contributed: same capabilities, execution, settings, commands, panels, events', async () => {
-  // The bot that receives choices is picked in the panel and kept in the plugin's storage, not in a setting:
-  // a new setting would count as more access, and Orca would ask everyone to approve the update again.
+test('the manifest grants agent launch for empty rooms and keeps the other contributions', async () => {
   const { readFileSync } = await import('node:fs')
   const m = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8'))
   assert.equal(m.execution, 'trusted-worker')
-  assert.deepEqual(m.capabilities.map((c: { kind: string }) => c.kind).sort(), ['agent:read', 'notifications:show', 'settings:own', 'storage:own', 'workspace:read', 'workspace:write'])
-  assert.deepEqual(m.contributes.settings.map((x: { key: string }) => x.key), ['queueBot', 'titleFormat', 'laneOrder', 'animations', 'notifications', 'refreshSeconds', 'expectedBots', 'stateFile', 'orcaCli'])
+  assert.deepEqual(m.capabilities.map((c: { kind: string }) => c.kind).sort(), ['agent:launch', 'agent:read', 'notifications:show', 'settings:own', 'storage:own', 'terminal:send', 'workspace:read', 'workspace:write'])
+  assert.deepEqual(m.contributes.settings.map((x: { key: string }) => x.key), ['emptyRoomAgent', 'queueBot', 'titleFormat', 'laneOrder', 'animations', 'notifications', 'refreshSeconds', 'expectedBots', 'stateFile', 'orcaCli'])
+  assert.equal(m.contributes.settings[0].default, 'codex')
+  assert.equal(m.contributes.settings[0].type, 'string')
   assert.deepEqual(Object.keys(m.contributes).sort(), ['commands', 'events', 'panels', 'settings', 'statusBarItems'])
+})
+
+test('empty rooms can start an enabled agent, open a blank terminal, or open only the selected workspace', async () => {
+  for (const agente of ['codex', 'terminal', 'off']) {
+    const f = finte()
+    delete f.cli['bot list']
+    const agenti = [{ id: 'codex', name: 'Codex' }, { id: 'hermes', name: 'Hermes' }]
+    f.cli['agent installed'] = { agents: agenti }
+    f.cli['agent installed --worktree id:one'] = { agents: agenti }
+    f.cli['agent installed --worktree id:branch'] = { agents: agenti.slice(1) }
+    const workspaces = ['one', 'main', 'branch'].map((name) => ({ id: name, kind: 'folder', name, project: name === 'one' ? 'Single' : 'Multi', path: `/demo/${name}`, branch: null, hostId: 'local' }))
+    const host = mockHost({ results: {
+      'workspace.list': { workspaces, truncated: false }, 'agent.launch': { terminalId: 'codex-terminal' },
+      'terminal.create': { terminalId: 'blank-terminal' },
+      'terminal.focus': { focused: true }, 'workspace.open': { opened: true }, 'statusBar.update': { ok: true }
+    }, settings: agente === 'off' ? { emptyRoomAgent: 'off' } : {} })
+    const worker = checked(await mountWorker({ default: (orca) => avvia(orca, f.dip), deactivate }, { host, events: ['agent.status.changed', 'workspace.changed', 'workspace.created', 'workspace.removed'], commands: ['show'] }))
+    attivo = worker
+    await worker.request('regia.aggiorna')
+    const off = agente === 'off'
+    const usaAgente = agente === 'codex'
+    assert.deepEqual(await worker.request('regia.agenteStanza', agente === 'terminal' ? { agente } : {}), { agente, agenti: agenti.map(({ id, name }) => ({ id, nome: name })) })
+    if (usaAgente) {
+      assert.deepEqual(await worker.request('regia.stanza', { progetto: 'Single', schede: ['one'] }), { aperto: true })
+      assert.deepEqual(host.callsOf('agent.launch'), [{ workspaceId: 'one', agent: 'codex' }])
+      assert.deepEqual(host.callsOf('terminal.focus'), [{ terminalId: 'codex-terminal' }])
+    }
+    const stanza = { progetto: 'Multi', schede: ['main', 'branch'] }
+    const scelta = await worker.request('regia.stanza', stanza)
+    assert.deepEqual(scelta.opzioni?.map((w) => w.id), ['main', 'branch'])
+    assert.equal((await worker.request('regia.stanza', { ...stanza, workspace: 'one' })).aperto, false)
+    if (usaAgente) {
+      assert.equal((await worker.request('regia.stanza', { ...stanza, workspace: 'branch' })).aperto, false)
+      assert.equal((await worker.request('regia.agenteStanza', { agente: 'claude' })).agente, 'codex')
+      assert.equal((await worker.request('regia.agenteStanza', { agente: 'hermes' })).agente, 'hermes')
+    }
+    assert.deepEqual(await worker.request('regia.stanza', { ...stanza, workspace: 'branch' }), { aperto: true })
+    assert.deepEqual(host.callsOf('workspace.open'), off ? [{ workspaceId: 'branch' }] : [])
+    assert.deepEqual(host.callsOf('agent.launch'), usaAgente ? [{ workspaceId: 'one', agent: 'codex' }, { workspaceId: 'branch', agent: 'hermes' }] : [])
+    assert.deepEqual(host.callsOf('terminal.create'), agente === 'terminal' ? [{ workspaceId: 'branch' }] : [])
+    if (agente === 'terminal') assert.deepEqual(host.callsOf('terminal.focus'), [{ terminalId: 'blank-terminal' }])
+    await worker.deactivate()
+    attivo = undefined
+  }
 })
 
 test('choices, no bot picked: a click sends nothing; the panel copies the answer and opens the chat', async () => {

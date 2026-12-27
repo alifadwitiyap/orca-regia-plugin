@@ -3,7 +3,7 @@
   "id": "regia",
   "name": "Regia",
   "version": "0.9.7",
-  "description": "A control room for your Orca bots: what waits on you, the queue, teams, who reports to whom and how work flows to pull requests. An optional state file adds context use. Read-only, unless you pick a bot for the answers you click or confirm sending bots their hierarchy rule. Paired servers start off.",
+  "description": "A control room for your Orca bots, their queue, teams and work. Open workspaces and start agents from the Office. Paired servers start off.",
   "author": {
     "name": "cryptosecco"
   },
@@ -101,6 +101,14 @@
     ],
     "settings": [
       {
+        "key": "emptyRoomAgent",
+        "title": "Empty rooms agent",
+        "description": "Use [ prefs ] in Regia to pick an enabled agent, open a blank terminal, or open only the workspace.",
+        "type": "string",
+        "maxLength": 64,
+        "default": "codex"
+      },
+      {
         "key": "queueBot",
         "title": "Bot that holds the queue",
         "description": "The name or id of the bot whose items are your queue, if one bot orchestrates the others. Leave empty to see the open items of every bot, grouped by bot.",
@@ -187,6 +195,12 @@
     },
     {
       "kind": "agent:read"
+    },
+    {
+      "kind": "agent:launch"
+    },
+    {
+      "kind": "terminal:send"
     },
     {
       "kind": "storage:own"

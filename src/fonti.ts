@@ -35,6 +35,7 @@ export const COMANDI = {
   lavori: ['bot', 'work', 'list', '--bot', '{bot}'],
   chat: ['bot', 'chats', '--bot', '{bot}'],
   schede: ['worktree', 'ps', '--limit', '300'],
+  agentiInstallati: ['agent', 'installed'],
   automazioni: ['automations', 'list'],
   posta: ['orchestration', 'inbox', '--limit', '40', '--full'],
   // I worker di orchestrazione con lo stato della loro consegna: dice quali agenti sono stati avviati, e com'è finita.
@@ -535,6 +536,21 @@ async function chiama(dip: Dipendenze, eseguibili: string[], argomenti: string[]
     }
   }
   throw ultimo
+}
+
+export async function leggiAgentiInstallati(dip: Dipendenze, percorsoOrca: string, mem: MemoriaCli, workspace?: string, server?: string): Promise<{ id: string; nome: string }[]> {
+  const tutti = eseguibiliCli(percorsoOrca, dip.casa, dip.posto)
+  const eseguibili = mem.buono && tutti.includes(mem.buono) ? [mem.buono] : tutti
+  const bersaglio = workspace ? ['--worktree', workspace.startsWith('folder:') ? workspace : `id:${workspace}`] : []
+  const dati = await chiama(dip, eseguibili, [...COMANDI.agentiInstallati, ...bersaglio, ...aServer('agent installed', server), '--json'], 8_000)
+  if (!Array.isArray(dati?.agents)) throw new Error('Orca did not return its enabled agents.')
+  const agenti = new Map<string, string>()
+  for (const agente of dati.agents) {
+    if (typeof agente?.id === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(agente.id) && !['off', 'terminal'].includes(agente.id)) {
+      agenti.set(agente.id, typeof agente.name === 'string' && agente.name.trim() ? agente.name.slice(0, 80) : agente.id)
+    }
+  }
+  return [...agenti].map(([id, nome]) => ({ id, nome }))
 }
 
 /** Quello che un posto (questo computer o un server abbinato) dà di suo: le schede, la posta, i worker di orchestrazione e le automazioni. */

@@ -437,6 +437,10 @@ export const ZH = {
     clearProvider: '清除提供商筛选',
     noAgents: '没有可显示的智能体。',
     emptyRooms: '空房间',
+    searchEmptyRooms: '搜索空房间',
+    noMatchingRooms: '没有符合搜索条件的房间。',
+    chooseWorkspace: '选择工作区',
+    cancelWorkspace: '取消',
     supervisor: '主管',
     workers: '工作人员',
     clickDesk: '点击一张桌子，Orca 会跳到那个智能体。',
@@ -696,7 +700,13 @@ export const ZH = {
 
   prefs: {
     button: '[ 偏好 ]',
-    title: '面板偏好设置'
+    title: '面板偏好设置',
+    emptyRoomAgent: '空房间代理',
+    agentChoose: '选择代理',
+    agentUnavailable: (agent) => `${agent}（不可用）`,
+    agentOff: '关闭',
+    terminalOnly: '仅终端',
+    agentLoadFailed: '无法读取 Orca 已启用的代理。'
   },
   lingua: {
     label: '语言',

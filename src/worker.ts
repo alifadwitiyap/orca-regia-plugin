@@ -2,7 +2,7 @@
 // sovrappongono, fatti partire dal tempo e dai file che cambiano (un evento di Orca non ne aggiunge); a ogni giro
 // avvisa il pannello, aggiorna la voce nella barra di stato e avvisa quando qualcosa di nuovo aspetta una risposta.
 //
-// In lettura, con tre eccezioni volute: portare Orca su una scheda o un terminale (workspace:write),
+// In lettura, salvo portare Orca su una scheda o un terminale (workspace:write), avviare Codex da una stanza vuota,
 // mostrare un avviso (notifications:show) e, solo se nel menu «Send choices to» della Queue c'è un bot,
 // mandargli con la CLI di Orca la scelta premuta su un'opzione della coda (`regia.scelta`). Non scrive ad
 // agenti o terminali e non risponde agli item.
@@ -14,8 +14,8 @@
 // I server Orca abbinati si leggono solo se nel menu «Paired servers» del pannello se ne sceglie uno, o tutti. Quello
 // che riguarda un bot di un server (la domanda riletta, la scelta mandata, la scheda aperta) va a quel server, o niente.
 import type { OrcaWorkerApi } from 'orca/worker'
-import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
-import { attesaNuove, botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, testoAvviso, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
+import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiAgentiInstallati, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
+import { attesaNuove, barre, botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, testoAvviso, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
 import { EDIZIONE } from './edizione'
 import { impostazioniDa, NOME, type Impostazioni } from './opzioni'
 import type { AnteprimaRegole, Bersaglio, BotScelte, EsitoRegola, EsitoScelta, Gerarchia, LinguaScelta, Prova, Quadro, SceltaInviata, ServerDiBot, ServerScelto, Team } from './protocol'
@@ -1183,6 +1183,84 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     return tutto()
   })
   orca.panels.handle('regia.apri', (bersaglio) => apri(bersaglio))
+  const agenteStanza = async () => {
+    const agente = await orca.settings.get('emptyRoomAgent')
+    return typeof agente === 'string' && agente ? agente : 'codex'
+  }
+  const agentiStanza = async (workspace?: string, server?: string) =>
+    leggiAgentiInstallati(dip, (await leggiImpostazioni()).orca, memoria, workspace, server)
+  orca.panels.handle('regia.agenteStanza', async (richiesta) => {
+    const agente = await agenteStanza()
+    const nuovo = richiesta?.agente
+    const senzaAgente = nuovo === 'off' || nuovo === 'terminal'
+    if (senzaAgente) await orca.settings.set('emptyRoomAgent', nuovo)
+    try {
+      const agenti = await agentiStanza()
+      if (nuovo === undefined || senzaAgente) return { agente: nuovo ?? agente, agenti }
+      if (!agenti.some(({ id }) => id === nuovo)) return { agente, agenti, motivo: 'That agent is not enabled in Orca.' }
+      await orca.settings.set('emptyRoomAgent', nuovo)
+      return { agente: nuovo, agenti }
+    } catch (errore) {
+      return { agente: senzaAgente ? nuovo : agente, agenti: [], motivo: messaggio(errore) }
+    }
+  })
+  const stanzeInApertura = new Set<string>()
+  orca.panels.handle('regia.stanza', async (richiesta) => {
+    const { progetto, schede, workspace } = richiesta ?? {}
+    const stanza = quadro?.progetti.find((p) => p.nome === progetto)
+    const nonTrovato = { aperto: false, motivo: 'Cannot find this room’s workspace in Orca.' }
+    if (!stanza || !Array.isArray(schede) || !schede.length || !schede.every((s) => stanza.schede.includes(s))) return nonTrovato
+
+    const tab = new Map<string, { id: string; nome: string; dettaglio: string; selettore: string; server?: string }>()
+    try {
+      const { workspaces } = await orca.host.call('workspace.list')
+      const righe = (memoria.grezza?.schede ?? []).filter((w: any) => w.repo === progetto && schede.includes(w.displayName))
+      const associate = new Set<string>()
+      const via = (host: string | null) => cli.parte?.server?.find((s) => s.host === host)?.via ?? host?.replace(/^runtime:/, '')
+      for (const w of workspaces) {
+        const remota = w.hostId?.startsWith('runtime:')
+        const riga = righe.find((r: any) => (remota ? r._server === via(w.hostId) : !r._server) &&
+          (r.worktreeId === w.id || (!w.hostId?.startsWith('ssh:') && barre(String(r.path)) === barre(w.path) && r.displayName === w.name)))
+        if (!riga && (quadro?.fonti.ufficioDa !== 'api' || (w.project ?? 'Altro') !== progetto || !schede.includes(w.name))) continue
+        if (riga?.worktreeId) associate.add(riga.worktreeId)
+        tab.set(w.id, { id: w.id, nome: riga?.displayName ?? w.name, dettaglio: [w.branch, w.path, w.hostId === 'local' ? '' : w.hostId].filter(Boolean).join(' · '), selettore: riga?.worktreeId || w.id, server: remota ? via(w.hostId) : undefined })
+      }
+      for (const r of schedeApribili(righe.filter((w: any) => !w._server))) {
+        if (!associate.has(r.id) && !tab.has(r.id)) tab.set(r.id, { id: r.id, nome: r.nome, dettaglio: r.path, selettore: r.id })
+      }
+    } catch (errore) {
+      return { aperto: false, motivo: messaggio(errore) }
+    }
+
+    if (workspace === undefined && tab.size > 1) return { aperto: false, opzioni: [...tab.values()].map(({ id, nome, dettaglio }) => ({ id, nome, dettaglio })) }
+    const scelta = workspace === undefined ? tab.values().next().value : tab.get(workspace)
+    if (!scelta) return nonTrovato
+    if (stanzeInApertura.has(scelta.id)) return { aperto: true }
+    stanzeInApertura.add(scelta.id)
+    try {
+      const agente = await agenteStanza()
+      if (agente === 'off') {
+        return { aperto: (await orca.host.call('workspace.open', { workspaceId: scelta.id })).opened }
+      }
+      const terminale = agente === 'terminal'
+      if (!terminale && !(await agentiStanza(scelta.selettore, scelta.server)).some(({ id }) => id === agente)) {
+        return { aperto: false, motivo: 'The selected agent is unavailable in this workspace. Choose another in Regia [ prefs ].' }
+      }
+      const { terminalId } = terminale
+        ? await orca.host.call('terminal.create', { workspaceId: scelta.id })
+        : await orca.host.call('agent.launch', { workspaceId: scelta.id, agent: agente })
+      try {
+        if ((await orca.host.call('terminal.focus', { terminalId })).focused) return { aperto: true }
+      } catch {
+        // La sessione esiste già: si segnala solo il mancato fuoco.
+      }
+      return { aperto: true, motivo: 'The terminal opened, but Orca could not focus it.' }
+    } catch (errore) {
+      return { aperto: false, motivo: messaggio(errore) }
+    } finally {
+      stanzeInApertura.delete(scelta.id)
+    }
+  })
   // Un'opzione premuta nella coda: la scelta va al bot dell'impostazione, se c'è. Solo da un clic nel pannello, mai da un giro.
   orca.panels.handle('regia.scelta', (chiesta) => scegli(chiesta))
   // Il menu «Send choices to» della Queue: quale bot riceve le scelte. Non manda niente.

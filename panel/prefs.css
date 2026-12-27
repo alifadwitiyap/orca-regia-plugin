@@ -12,6 +12,7 @@
 .pref-riquadro .pref-r { display: flex; align-items: baseline; gap: 7px; cursor: pointer; min-width: 0; }
 .pref-riquadro .pref-r span { min-width: 0; overflow-wrap: anywhere; }
 .pref-riquadro input { accent-color: var(--menta); margin: 0; flex: none; }
+.pref-riquadro select { width: 100%; min-width: 0; font: inherit; color: var(--testo); background: var(--pan); border: 1px solid var(--riga); padding: 4px; }
 .pref-riquadro input:disabled + span { opacity: 0.5; }
 .pref-riquadro .pref-n { font-size: 10.5px; border-top: 1px dashed var(--riga2); padding-top: 6px; margin: 0; }
 /* Una sezione per argomento (prefs.js): tra l'una e l'altra una riga. */

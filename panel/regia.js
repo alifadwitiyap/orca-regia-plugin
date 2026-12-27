@@ -35,7 +35,7 @@ let vista = 'ufficio'
 // o la voce esce dalla coda.
 // Della vista Hierarchy: `ger`, cioè l'anteprima di «Apply to bots» (le regole come le manderebbe il worker), gli
 // esiti dell'ultimo invio, e se una richiesta è in corso.
-const scelte = { scavalco: '', lista: false, scelto: '', tipo: '', tutti: false, stato: '', fornitore: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, ger: {} }
+const scelte = { scavalco: '', lista: false, scelto: '', cercaStanza: '', tipo: '', tutti: false, stato: '', fornitore: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, ger: {} }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 // Piattaforma e modello sulle schede: mostrarli o no, in breve o per intero (models.js; nello storage del pannello).
 let prefModelli = { ...PREF_MODELLI }
@@ -416,6 +416,41 @@ async function apriInOrca(d) {
   else avviso(esito.motivo || T.pannello.cannotOpen)
 }
 
+let stanzaInApertura = false
+async function apriStanza(el) {
+  if (stanzaInApertura) return
+  stanzaInApertura = true
+  el.setAttribute('aria-busy', 'true')
+  try {
+    const richiesta = JSON.parse(el.dataset.stanza)
+    let esito = await api.plugin.request('regia.stanza', richiesta, { timeoutMs: 20000 })
+    if (esito.opzioni?.length) {
+      const dialogo = $('scegli-scheda')
+      $('scegli-scheda-titolo').textContent = T.ufficio.chooseWorkspace
+      $('scegli-scheda-annulla').textContent = T.ufficio.cancelWorkspace
+      $('scegli-scheda-opzioni').replaceChildren(...esito.opzioni.map(({ nome, dettaglio }, indice) => {
+        const scelta = document.createElement('button')
+        scelta.type = 'submit'
+        scelta.value = String(indice)
+        scelta.textContent = dettaglio ? `${nome} · ${dettaglio}` : nome
+        return scelta
+      }))
+      dialogo.returnValue = ''
+      dialogo.showModal()
+      await new Promise((resolve) => dialogo.addEventListener('close', resolve, { once: true }))
+      const scelta = dialogo.returnValue && esito.opzioni[Number(dialogo.returnValue)]
+      if (!scelta) return
+      esito = await api.plugin.request('regia.stanza', { ...richiesta, workspace: scelta.id }, { timeoutMs: 20000 })
+    }
+    if (esito.motivo || !esito.aperto) avviso(esito.motivo || T.pannello.cannotOpen)
+  } catch {
+    avviso(T.pannello.cannotOpen)
+  } finally {
+    stanzaInApertura = false
+    el.removeAttribute('aria-busy')
+  }
+}
+
 /**
  * Gli esiti di questo pannello che valgono ancora: la voce aspetta ancora una risposta, la sua domanda è la
  * stessa (stesso evento), e il worker non la sa già inviata (allora vale la sua, in `q.scelte`). Uno «in
@@ -698,6 +733,8 @@ document.addEventListener('click', async (evento) => {
   } else if ('ufficioLista' in d) {
     scelte.lista = Boolean(d.ufficioLista)
     disegna()
+  } else if (d.stanza) {
+    await apriStanza(el)
   } else if ('filtroCoda' in d) {
     // «all» toglie anche il progetto; gli altri filtri si sommano alla corsia scelta.
     scelte.filtro = d.filtroCoda
@@ -737,6 +774,13 @@ document.addEventListener('pointerover', (evento) => {
 $('tabellone').addEventListener('mouseleave', () => {
   if (!tab.sopra) return
   tab.sopra = ''
+  disegna()
+})
+
+$('vista').addEventListener('input', (evento) => {
+  const el = evento.target
+  if (!(el instanceof HTMLInputElement) || el.dataset.k !== 'cerca-stanza') return
+  scelte.cercaStanza = el.value
   disegna()
 })
 
@@ -1005,7 +1049,44 @@ const coloriPref = {
     return true
   }
 }
-prefs = montaPrefs({ tasto: $('prefs'), riquadro: $('pref-riquadro'), sezioni: [sezModelli.sezione, coloriPref] })
+let agenteStanza = { agente: '', agenti: [] }
+let agenteStanzaInCorso = false
+async function aggiornaAgenteStanza(agente) {
+  if (agenteStanzaInCorso) return
+  agenteStanzaInCorso = true
+  prefs.ridisegna()
+  try {
+    agenteStanza = await api.plugin.request('regia.agenteStanza', agente === undefined ? {} : { agente }, { timeoutMs: 12000 })
+  } catch {
+    agenteStanza = { ...agenteStanza, agenti: [], motivo: T.prefs.agentLoadFailed }
+  } finally {
+    agenteStanzaInCorso = false
+    prefs.ridisegna()
+  }
+}
+const stanzePref = {
+  id: 'agente-stanza',
+  disegna: () => {
+    const { agente, agenti, motivo } = agenteStanza
+    const opzioni = [...agenti, { id: 'terminal', nome: T.prefs.terminalOnly }, { id: 'off', nome: T.prefs.agentOff }]
+    const opzione = ({ id, nome }) => `<option value="${V.e(id)}"${id === agente ? ' selected' : ''}>${V.e(nome)}</option>`
+    const assente = !opzioni.some(({ id }) => id === agente)
+    const segnaposto = agente ? T.prefs.agentUnavailable(agente) : T.prefs.agentChoose
+    return `<fieldset class="pref"><label class="pref-t" for="agente-stanza">${T.prefs.emptyRoomAgent}</label>
+      <select id="agente-stanza" data-pref="agente-stanza"${agenteStanzaInCorso ? ' aria-busy="true"' : ''}>${assente ? `<option value="" selected disabled>${V.e(segnaposto)}</option>` : ''}${opzioni.map(opzione).join('')}</select>
+      ${motivo ? `<p class="pref-n" role="status">${V.e(motivo)}</p>` : ''}</fieldset>`
+  },
+  cambia: (el) => {
+    if (el.dataset.pref !== 'agente-stanza') return false
+    if (agenteStanzaInCorso) return true
+    void aggiornaAgenteStanza(el.value)
+    return false
+  }
+}
+prefs = montaPrefs({ tasto: $('prefs'), riquadro: $('pref-riquadro'), sezioni: [stanzePref, sezModelli.sezione, coloriPref] })
+$('prefs').addEventListener('click', () => {
+  if (!$('pref-riquadro').hidden) void aggiornaAgenteStanza()
+})
 
 // Il pannello si apre sempre sulla Panoramica: il diagramma dei flussi è la prima cosa che si vede.
 await carica()

@@ -72,12 +72,14 @@ Text keeps a contrast of at least 4.5:1 (WCAG AA) in Orca, Terminal and High con
 
 It is a full-access plugin (`trusted-worker`): part of it is Node code that runs with your user account. It has to be, because Orca's plugin API has no way to list bots, their items or the messages between agents; the plugin gets those by running Orca's own CLI (`orca`; on Linux `orca-ide`).
 
-It asks Orca for six capabilities:
+It asks Orca for eight capabilities:
 
 | Capability | Used for |
 |---|---|
 | `workspace:read` | listing workspaces, to take you to one on a click; hearing when one changes |
 | `agent:read` | hearing when an agent's status changes. The CLI is read on the plugin's own timer, so an event does not start a read of its own |
+| `agent:launch` | starting the agent you picked when you click an empty room or select one of its workspaces |
+| `terminal:send` | creating a blank terminal when you pick Terminal only. Regia passes no startup command |
 | `workspace:write` | the click: show a workspace, focus a terminal, show the right sidebar. Nothing else is written |
 | `notifications:show` | the desktop notification; a setting turns it off |
 | `storage:own` | remembering which waits you were already told about, which lanes you collapsed, which bot receives your choices, which paired servers you read, the colour template and how platform and model show, which choices were already sent, the teams you corrected by hand and which bots were seen writing to each other, the hierarchy, and which bot was already sent which rule |
@@ -117,6 +119,7 @@ Everything works with nothing set. Settings → Plugins → Regia:
 
 | Setting | Default | What it does |
 |---|---|---|
+| **Empty rooms agent** | Codex | Use **[ prefs ]** in Regia to pick an enabled agent or choose **Terminal only** to open and focus a blank terminal. **Off** only opens the workspace. Rooms with several workspaces show a picker. |
 | **Bot that holds the queue** | empty | If one bot orchestrates the others, write its name or id: the Queue becomes that bot's items, in lanes by project. Empty: the Queue shows the open items of every bot, in one lane per bot. |
 | **Read priority and project from item titles** | on | See "Titles" below. Off: titles are shown as they are. |
 | **Project order** | empty | Project names separated by commas, in the order you want their lanes. Others follow alphabetically. |

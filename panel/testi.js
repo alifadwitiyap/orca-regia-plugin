@@ -456,6 +456,10 @@ const TESTI = {
     clearProvider: 'Clear the provider filter',
     noAgents: 'No agents to show.',
     emptyRooms: 'Empty rooms',
+    searchEmptyRooms: 'Search empty rooms',
+    noMatchingRooms: 'No rooms match your search.',
+    chooseWorkspace: 'Choose a workspace',
+    cancelWorkspace: 'Cancel',
     supervisor: 'supervisor',
     workers: 'workers',
     clickDesk: 'Clicking a desk takes Orca to that agent.',
@@ -727,7 +731,13 @@ const TESTI = {
   // The «[ prefs ]» button in the top bar and its box (prefs.js): one section per subject.
   prefs: {
     button: '[ prefs ]',
-    title: 'Panel preferences'
+    title: 'Panel preferences',
+    emptyRoomAgent: 'Empty rooms agent',
+    agentChoose: 'Choose an agent',
+    agentUnavailable: (agent) => `${agent} (unavailable)`,
+    agentOff: 'Off',
+    terminalOnly: 'Terminal only',
+    agentLoadFailed: 'Could not read Orca’s enabled agents.'
   },
   // The language of the panel: the «EN / 中文» switch in the top bar (lingua.js).
   lingua: {
