@@ -2196,7 +2196,7 @@ function avatar(p, stanza, id, dati) {
   const presa = `<rect class="presa" x="${x - 3}" y="${y - (p.seduto ? 15 : 2)}" width="${s + 6}" height="${s + (p.seduto ? 28 : 4)}"/>`
   const lucch = pv ? `<g class="lucch-m${bloccati ? ' blk' : ''}" data-prova="${e(pv.id)}"><rect x="${x + s - 6}" y="${y + s - 7}" width="12" height="12"/>${lucchetto(` x="${x + s - 4}" y="${y + s - 5}" width="8" height="8"`)}<rect class="lampo-b" data-blocchi="${e(pv.id)}" x="${x + s - 6}" y="${y + s - 7}" width="12" height="12"/></g>` : ''
   const ruoloMark = ruolo === 'supervisor' ? `<circle class="ruolo-mark supervisor-mark" cx="${x + s - 4}" cy="${y + 4}" r="2.5"/>` : ruolo === 'worker' ? `<rect class="ruolo-mark worker-mark" x="${x + s - 7}" y="${y + 1}" width="5" height="5"/>` : ''
-  const diretto = !a.bot && a.terminale ? (() => {
+  const diretto = a.terminale ? (() => {
     const bersaglio = JSON.stringify({ percorso: a.cartella || null, terminale: a.terminale, ...(a.server ? { server: a.server } : {}) })
     const chiudi = JSON.stringify({ terminale: a.terminale })
     return ` data-apri="${e(bersaglio)}" data-close="${e(chiudi)}" data-close-active="${viva ? '1' : '0'}"${premibile('av:' + a.chiave, T.ufficio.openTerminal)} title="${e(`${T.ufficio.openTerminal} · ${T.ufficio.ctrlClose}`)}"`
