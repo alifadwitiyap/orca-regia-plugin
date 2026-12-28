@@ -13,10 +13,12 @@
 //
 // I server Orca abbinati si leggono solo se nel menu «Paired servers» del pannello se ne sceglie uno, o tutti. Quello
 // che riguarda un bot di un server (la domanda riletta, la scelta mandata, la scheda aperta) va a quel server, o niente.
+import { accountMonitor } from './accounts'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { apriChat, argomentiTerminaleChiudi, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiAgentiInstallati, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, mandaRegola, mandaScelta, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type Dipendenze, type Presa } from './fonti'
 import { attesaNuove, barre, botScelteDa, chatDiGruppo, chiaveScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaSceltaDa, messaggioScelta, regolePerBot, squadreDi, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, testoAvviso, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
 import { EDIZIONE } from './edizione'
+import { ultime } from './ultime'
 import { impostazioniDa, NOME, type Impostazioni } from './opzioni'
 import type { AnteprimaRegole, Bersaglio, BotScelte, EsitoRegola, EsitoScelta, Gerarchia, LinguaScelta, Prova, Quadro, SceltaInviata, ServerDiBot, ServerScelto, Team } from './protocol'
 
@@ -88,6 +90,7 @@ const FORSE_E_BASTA = 'Check the chat: the choice may have reached it. The Regia
 let ferma: (() => void) | null = null
 
 export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): void {
+  const recenti = ultime(orca)
   let quadro: Quadro | null = null
   let inCorso: Promise<Quadro> | null = null
   let timer: { annulla: () => void } | null = null
@@ -106,6 +109,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
   /** Quanto è durato l'ultimo giro che ha letto la CLI (ms). */
   let durataCli = 0
   const memoria = memoriaCli()
+  const accounts = accountMonitor(dip)
   // Ultimi dati buoni della CLI: restano a schermo, con la loro età, se la CLI smette di rispondere.
   let cli: { parte: ParteCli | null; quando: number | null; errore: string | null } = { parte: null, quando: null, errore: null }
   // I bot di cui nell'ultimo giro sulla CLI si sono letti davvero gli item.
@@ -332,6 +336,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     const automazioni = cli.parte ? null : ((await EDIZIONE.automazioni?.(orca)) ?? null)
 
     const nuovo = componi({ ...inPiu, adesso, cli, motore, motoreSpento: !percorsoStato, api: { workspaces, automazioni }, botInArrivo: imp.botAttesi, foto: [...foto, ...fotoServer], casa: dip.casa, opzioni: imp, fermo: !imp.animazioni, sandbox, workspaceAttivo: workspaceAttivo ?? undefined, squadre: await caricaSquadre(conCli && !cli.errore && !cli.parte?.parziale) })
+    await accounts(nuovo, eseguibileBuono(dip, imp.orca, memoria), tutto)
     await segnaRegole(nuovo, adesso)
     if (!EDIZIONE.scelteAllaCoda) nuovo.invioScelte = destinoScelte(nuovo.bot, await caricaBotScelte())
     if (server) nuovo.serverScelto = server
@@ -1240,6 +1245,11 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     }
   })
   const stanzeInApertura = new Set<string>()
+  orca.panels.handle('regia.ultime.leggi', () => recenti.leggi())
+  orca.panels.handle('regia.ultime.riprendi', async (richiesta) => {
+    if (typeof richiesta?.id !== 'string' || !/^[a-f0-9]{64}$/.test(richiesta.id)) return { aperto: false }
+    return recenti.riprendi(richiesta.id, richiesta.confermato)
+  })
   orca.panels.handle('regia.stanza', async (richiesta) => {
     const { progetto, schede, workspace } = richiesta ?? {}
     const stanza = quadro?.progetti.find((p) => p.nome === progetto)

@@ -117,6 +117,12 @@ test('the model moves an agent to its maker on the board: an OpenCode agent on C
   assert.equal(V.fornitoreDi({ agente: 'OpenCode', modello: '' }), 'altri')
   assert.equal(V.fornitoreDi({ agente: 'OpenCode', modello: 'claude-sonnet-5-5' }), 'claude')
   assert.equal(V.fornitoreDi({ agente: 'Codex', modello: 'gpt-5-codex' }), 'openai')
+  assert.deepEqual(['Antigravity', 'Hermes', 'Zcode'].map((agente) => V.fornitoreDi({ agente, modello: '' })), ['agy', 'hermes', 'zcode'])
+  const q = quadro()
+  q.progetti[0].agenti.push({ ...q.progetti[0].agenti[0], nome: 'Hermes worker', agente: 'Hermes', modello: '', terminale: 'term_hermes' })
+  const office = V.ufficio(q, NOW)
+  assert.match(office, /data-fornitore="hermes"[^>]*aria-label="Hermes"[^>]*>.*<b>1<\/b>/)
+  assert.match(V.ufficio(q, NOW, { fornitore: 'hermes' }), /data-fornitore=""[^>]*aria-pressed="true"/)
 })
 
 test('panel words: short and long labels, Claude ids read as names, and nothing written for what nobody says', async () => {

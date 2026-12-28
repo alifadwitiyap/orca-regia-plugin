@@ -632,9 +632,9 @@ const suCosaGira = (m: { modello?: string; sforzo?: string } | null | undefined)
  * Il file di stato vale; la CLI riempie solo quello che manca. Lo sforzo della CLI entra solo se il file non dice un
  * modello diverso da quello della CLI (`idModello`): lo sforzo di un modello non si attacca a un altro.
  */
-function conLaCli(a: { modello?: string; sforzo?: string }, g: { modello?: string; sforzo?: string }): { modello?: string; sforzo?: string } {
+function conLaCli(a: { modello?: string; sforzo?: string }, g: { modello?: string; sforzo?: string; nonLetto?: boolean }) {
   const stesso = !a.modello || idModello(a.modello) === idModello(g.modello)
-  return suCosaGira({ modello: a.modello || g.modello, sforzo: a.sforzo || (stesso ? g.sforzo : '') })
+  return { ...suCosaGira({ modello: a.modello || g.modello, sforzo: a.sforzo || (stesso ? g.sforzo : '') }), ...(g.nonLetto ? { nonLetto: true } : {}) }
 }
 
 // ---------- CLI: schede, automazioni, bot, messaggi ----------
@@ -645,6 +645,7 @@ export function normaSchede(worktrees: Grezzo[], casa = '', modelli?: ModelliWor
     return {
       progetto: String(w.repo ?? ''),
       nome: String(w.displayName ?? ''),
+      ...(typeof w.identity?.key === 'string' && w.identity.key ? { workspaceId: 'identity:' + w.identity.key } : {}),
       // Il percorso di un server è di un altro computer: la casa di qui non lo accorcia, o un clic non lo ritroverebbe.
       percorso: percorsoCorto(w.path, 300, w._server ? '' : casa),
       // Il server abbinato da cui è stata letta; senza: questo computer.
@@ -674,6 +675,7 @@ export function normaSchede(worktrees: Grezzo[], casa = '', modelli?: ModelliWor
           da: ms(g.stateStartedAt),
           worker: Boolean(g.taskTitle),
           terminale: typeof g.address === 'string' ? g.address : null,
+          ...(g.activity?.status === 'done' && g.activity.unread === true ? { nonLetto: true } : {}),
           ...suCosaGira(m)
         }
       })
@@ -1149,6 +1151,7 @@ export function ufficioDaSchede(schede: Scheda[]): Progetto[] {
         nome: (bot && s.bot) || g.titolo || s.nome,
         bot,
         stato: g.stato === 'finito' ? 'fermo' : g.stato,
+        ...(g.nonLetto ? { nonLetto: true } : {}),
         dettaglio: g.cosaFa,
         daSecondi: null,
         da: g.da,
@@ -1286,7 +1289,7 @@ export function ufficioFermo(motore: ParteMotore, schede: Scheda[] | null): Prog
   // bot, una chat di Orca) dal nome del bot o dalla cartella, tra quelli che il Motore non ha già per terminale.
   const trova = (a: Agente): Agente | undefined => {
     const liberi = dellaCli.filter((v) => !visti.has(v))
-    if (a.terminale) return liberi.find((v) => v.terminale === a.terminale)
+    if (a.terminale) return liberi.find((v) => v.terminale === a.terminale && v.server === a.server)
     // Il file di stato parla di questo computer: senza terminale non si abbina a una chat di un server.
     const senza = liberi.filter((v) => !v.server && !delMotore.has(v.terminale))
     return a.bot ? senza.find((v) => v.bot && v.nome.toLowerCase() === a.nome.toLowerCase()) : senza.find((v) => !v.bot && Boolean(v.cartella) && v.cartella === a.cartella)
@@ -1324,6 +1327,7 @@ export function ufficioDaApi(workspaces: Grezzo[], casa = ''): Progetto[] {
         nome: String(w.name ?? ''),
         bot: false,
         stato: statoAgente(st),
+        ...(st === 'done' && w.status.unread === true ? { nonLetto: true } : {}),
         dettaglio: st === 'permission' ? 'Asking for a permission' : '',
         daSecondi: null,
         da: ms(w.status?.lastActivityAt),
@@ -1762,13 +1766,13 @@ export function componi(x: Ingressi): Quadro {
       return { ...b, casa: b.casa ?? (f?.casa || null), ...facciaDi(f) }
     })
   }
-  // Quello che del terminale sa solo la CLI: il tipo di agente e il nome della scheda.
+  // Quello che del terminale sa la CLI: tipo, nome della scheda e conclusione non ancora vista.
   if (cli && ufficioDa === 'motore') {
-    const perTerminale = new Map(cli.schede.flatMap((s) => s.agenti).filter((g) => g.terminale).map((g) => [g.terminale as string, g]))
+    const perTerminale = new Map(cli.schede.flatMap((s) => s.agenti.filter((g) => g.terminale).map((g) => [`${s.server ?? ''}\n${g.terminale}`, g] as const)))
     progetti = progetti.map((p) => ({
       ...p,
       agenti: p.agenti.map((a) => {
-        const g = a.terminale ? perTerminale.get(a.terminale) : undefined
+        const g = a.terminale ? perTerminale.get(`${a.server ?? ''}\n${a.terminale}`) : undefined
         // Il file di stato vale; la CLI riempie solo quello che manca.
         return g ? { ...a, agente: nomeAgente(g.tipo) || a.agente, scheda: g.scheda, ...conLaCli(a, g) } : a
       })

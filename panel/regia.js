@@ -35,7 +35,7 @@ let vista = 'ufficio'
 // o la voce esce dalla coda.
 // Della vista Hierarchy: `ger`, cioè l'anteprima di «Apply to bots» (le regole come le manderebbe il worker), gli
 // esiti dell'ultimo invio, e se una richiesta è in corso.
-const scelte = { scavalco: '', lista: false, scelto: '', cercaStanza: '', tipo: '', tutti: false, stato: '', fornitore: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, ger: {} }
+const scelte = { scavalco: '', lista: false, scelto: '', cercaStanza: '', cercaUltime: '', tipo: '', tutti: false, stato: '', fornitore: '', aperte: [], filtro: '', progetto: undefined, chiuse: [], prova: '', esiti: {}, ger: {} }
 const CHIAVE_CHIUSE = 'coda.corsieChiuse'
 // Piattaforma e modello sulle schede: mostrarli o no, in breve o per intero (models.js; nello storage del pannello).
 let prefModelli = { ...PREF_MODELLI }
@@ -346,6 +346,14 @@ async function carica(nome = 'regia.quadro') {
     quadro = await api.plugin.request(nome, { timeoutMs: ATTESA_QUADRO_MS })
     // Una lingua scelta altrove (un altro pannello, la finestra fuori da Orca) arriva col quadro: si segue la più recente.
     lingue?.segui(quadro?.linguaScelta)
+    const counts = new Map()
+    for (const [key, entry] of Object.entries(quadro.account || {})) {
+      const old = prima?.account?.[key]
+      if (old?.status === entry.status) continue
+      const state = entry.status || (old?.status && entry.email ? 'verified' : '')
+      if (state) counts.set(state, (counts.get(state) || 0) + 1)
+    }
+    if (counts.size) avviso([...counts].map(([state, n]) => T.ufficio[state] + ' · ' + n).join(' / '))
     animazioni(quadro)
     muovi(prima, quadro)
     scelte.esiti = esitiVivi(scelte.esiti, quadro)
@@ -409,6 +417,7 @@ async function apriInOrca(d) {
   }
   if (esito.aperto) {
     if (esito.motivo) avviso(esito.motivo)
+    else if ('accountWarning' in d) avviso(T.ufficio.restartHint)
     return
   }
   // Orca non lo trova: se l'elemento ha un ripiego (la scheda del bot qui nel pannello) si va lì.
@@ -457,6 +466,48 @@ async function apriStanza(el) {
   } finally {
     stanzaInApertura = false
     el.removeAttribute('aria-busy')
+  }
+}
+
+let letturaUltime = 0
+async function leggiUltime() {
+  const lettura = ++letturaUltime
+  let gruppi = null
+  try {
+    gruppi = await api.plugin.request('regia.ultime.leggi')
+  } catch {}
+  if (lettura !== letturaUltime) return
+  scelte.ultime = gruppi
+  scelte.ultimeErrore = !gruppi
+  if (vista === 'ufficio') disegna()
+}
+document.addEventListener('toggle', (evento) => {
+  if (evento.target === $('ultime') && evento.target?.open) void leggiUltime()
+}, true)
+
+async function riprendiSessione(el) {
+  const dialogo = $('scegli-scheda')
+  if (dialogo.open || stanzaInApertura) return
+  const id = el.dataset.riprendi
+  $('scegli-scheda-titolo').textContent = T.ufficio.confirmResume(el.textContent.trim())
+  const annulla = $('scegli-scheda-annulla')
+  annulla.textContent = T.ufficio.cancelWorkspace
+  const riprendi = document.createElement('button')
+  riprendi.type = 'submit'
+  riprendi.value = 'resume'
+  riprendi.textContent = T.ufficio.resumeSession
+  $('scegli-scheda-opzioni').replaceChildren(riprendi)
+  dialogo.returnValue = ''
+  dialogo.showModal()
+  annulla.focus()
+  await new Promise((resolve) => dialogo.addEventListener('close', resolve, { once: true }))
+  if (dialogo.returnValue !== 'resume') return
+  try {
+    const esito = await api.plugin.request('regia.ultime.riprendi', { id, confermato: true })
+    if (esito.motivo || !esito.aperto) avviso(esito.motivo || T.ufficio.cannotResume)
+    if (esito.aperto && $('ultime')?.open) void leggiUltime()
+  } catch {
+    avviso(T.ufficio.cannotResume)
   }
 }
 
@@ -702,6 +753,10 @@ document.addEventListener('click', async (evento) => {
   if (!el) return
   const d = el.dataset
   nascondiFumetto()
+  if (d.riprendi) {
+    await riprendiSessione(el)
+    return
+  }
   if (evento.ctrlKey && d.close) {
     await chiudiInOrca(d, d.closeActive === '1')
     return
@@ -792,8 +847,10 @@ $('tabellone').addEventListener('mouseleave', () => {
 
 $('vista').addEventListener('input', (evento) => {
   const el = evento.target
-  if (!(el instanceof HTMLInputElement) || el.dataset.k !== 'cerca-stanza') return
-  scelte.cercaStanza = el.value
+  if (!(el instanceof HTMLInputElement)) return
+  if (el.dataset.k === 'cerca-stanza') scelte.cercaStanza = el.value
+  else if (el.dataset.k === 'cerca-ultime') scelte.cercaUltime = el.value
+  else return
   disegna()
 })
 

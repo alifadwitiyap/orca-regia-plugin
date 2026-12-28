@@ -2054,6 +2054,22 @@ test('Office search filters empty room names inside the collapsed section in map
   }
 })
 
+test('Office Last Opened search only matches project names in map and list', async () => {
+  const V = await import('../panel/viste.js')
+  const q = quadro()
+  const ultime = [
+    { nome: 'Sonar', sessioni: [{ id: 'one', titolo: 'First session', workspace: 'main', quando: null }] },
+    { nome: 'Home', sessioni: [{ id: 'two', titolo: 'Sonar session', workspace: 'Sonar', quando: null }] }
+  ]
+  for (const lista of [false, true]) {
+    const html = V.ufficio(q, NOW, { ultime, cercaUltime: ' SON ', lista })
+    assert.match(html, /data-k="cerca-ultime"[^>]*value=" SON "/)
+    assert.match(html, /data-riprendi="one"/)
+    assert.doesNotMatch(html, /data-riprendi="two"/)
+    assert.match(V.ufficio(q, NOW, { ultime, cercaUltime: 'missing', lista }), /No projects match your search/)
+  }
+})
+
 test('worker, with a sandbox: only its status files and, on request, a log of a run it knows', async () => {
   const s = demoSandbox(NOW)
   const files: Record<string, string> = { 'attive/notes.txt': 'not a status file', 'attive/half.json.tmp': '{' }
@@ -2074,12 +2090,13 @@ test('worker, with a sandbox: only its status files and, on request, a log of a 
 
 test('CLI marks: Codex and Grok CLI show their own mark; Claude Code and Gemini CLI keep a neutral shape with the name written', async () => {
   const V = await import('../panel/viste.js')
-  assert.ok(V.marchio('openai').includes('<span class="segno-m" aria-hidden="true">&gt;_</span>') && V.marchio('openai').includes('aria-label="Codex"'))
+  assert.ok(V.marchio('openai').includes('<img src="./marchi/codex.svg"') && V.marchio('openai').includes('aria-label="Codex"'))
   assert.ok(V.marchio('grok').includes('<img src="./marchi/grok-cli.svg"') && V.marchio('grok').includes('aria-label="Grok CLI"'))
   for (const [id, nome] of [['claude', 'Claude'], ['gemini', 'Gemini']]) {
     const m = V.marchio(id)
     assert.ok(m.includes('class="marchio neutro"') && m.includes(`<span class="nome-m">${nome}</span>`) && !m.includes('<img'), id)
   }
+  for (const [id, file] of [['agy', 'agy.png'], ['hermes', 'hermes.png'], ['zcode', 'zcode.png']]) assert.ok(V.marchio(id, { solo: true }).includes(`./marchi/${file}`), id)
 })
 
 // ---------- a bot counts once (0.8.4) ----------
@@ -2176,11 +2193,11 @@ const DODICI = { item: `${ATLAS}:demo-12`, evento: 'ev-12', q: 0, o: 1 }
 /** The «Send choices to» menu set to a bot, as the plugin's storage keeps it. */
 const scelto = (b: { id: string; name: string }) => ({ 'scelte.bot': { id: b.id, nome: b.name } })
 
-test('the manifest grants agent launch for empty rooms and keeps the other contributions', async () => {
+test('the manifest grants agent launch and session history access and keeps the other contributions', async () => {
   const { readFileSync } = await import('node:fs')
   const m = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8'))
   assert.equal(m.execution, 'trusted-worker')
-  assert.deepEqual(m.capabilities.map((c: { kind: string }) => c.kind).sort(), ['agent:launch', 'agent:read', 'notifications:show', 'settings:own', 'storage:own', 'terminal:send', 'workspace:read', 'workspace:write'])
+  assert.deepEqual(m.capabilities.map((c: { kind: string }) => c.kind).sort(), ['agent:launch', 'agent:read', 'history:read', 'notifications:show', 'settings:own', 'storage:own', 'terminal:send', 'workspace:read', 'workspace:write'])
   assert.deepEqual(m.contributes.settings.map((x: { key: string }) => x.key), ['emptyRoomAgent', 'queueBot', 'titleFormat', 'laneOrder', 'animations', 'notifications', 'refreshSeconds', 'expectedBots', 'stateFile', 'orcaCli'])
   assert.equal(m.contributes.settings[0].default, 'codex')
   assert.equal(m.contributes.settings[0].type, 'string')
@@ -2256,6 +2273,59 @@ test('Office marks the focused workspace room without changing the map geometry'
   const html = V.ufficio({ ...q, workspaceAttivo: { id: 'focused', nome: 'not-in-office', ramo: '', percorso: '' } }, NOW, {})
   assert.match(html, /Current workspace/)
   assert.match(html, /This workspace is not represented by an Office avatar\./)
+})
+
+test('Office list marks the focused workspace room', async () => {
+  const V = await import('../panel/viste.js')
+  const q = { ...quadro(), progetti: [{ nome: 'focused', schede: ['tab'], agenti: [{ nome: 'agent', stato: 'fermo', agente: 'codex', cartella: '~/focused', terminale: 'term-focused' }] }] }
+  const html = V.ufficio({ ...q, workspaceAttivo: { id: 'focused', nome: 'focused', ramo: '', percorso: '' } }, NOW, { lista: true })
+  assert.match(html, /class="workspace-current"[^>]*aria-label="Current workspace"/)
+})
+
+test('Office marks only the focused workspace when different projects share main', async () => {
+  const V = await import('../panel/viste.js')
+  const { normaSchede, ufficioDaSchede } = await import('./norma')
+  const schede = normaSchede(['mindspace', 'orca-regia-plugin'].map((repo) => ({
+    repo, displayName: 'main', branch: 'main', path: '/projects/' + repo,
+    identity: { key: 'wt2:local:' + repo },
+    agents: [{ address: 'term_' + repo, agentType: 'codex', state: 'idle' }]
+  })))
+  const q = { ...quadro(), schede, progetti: ufficioDaSchede(schede) }
+  const workspaceAttivo = { id: 'identity:wt2:local:orca-regia-plugin', nome: 'main', ramo: 'main', percorso: '' }
+  const map = V.ufficio({ ...q, workspaceAttivo }, NOW)
+  const rooms = [...map.matchAll(/class="stanza-m corrente[^"]*" data-stanza="([^"]+)"/g)]
+  assert.ok(rooms.length)
+  assert.ok(rooms.every((m) => m[1] === 'orca-regia-plugin'))
+  const list = V.ufficio({ ...q, workspaceAttivo }, NOW, { lista: true })
+  assert.match(list, /class="stanza corrente"><legend><span class="t">\d+ orca-regia-plugin/)
+  assert.equal((list.match(/class="workspace-current"/g) || []).length, 1)
+  assert.doesNotMatch(V.ufficio({ ...q, workspaceAttivo: { ...workspaceAttivo, id: '' } }, NOW), /class="stanza-m corrente/)
+})
+
+test('Office marks a finished agent only while Orca reports its result as unread', async () => {
+  const V = await import('../panel/viste.js')
+  const { normaSchede } = await import('./norma')
+  const cli = parte()
+  const activity = { status: 'done', unread: true }
+  const agents = [
+    { address: 'term_review', agentType: 'codex', conversationName: 'Review', state: 'done', activity },
+    { address: 'term_checked', agentType: 'codex', conversationName: 'Checked', state: 'done', activity: { status: 'done', unread: false } },
+    { address: 'term_working', agentType: 'codex', conversationName: 'Working', state: 'working', activity }
+  ]
+  const snapshot = () => {
+    cli.schede = normaSchede([{ repo: 'office', path: '/office', displayName: 'main', unread: true, agents }])
+    return quadro({}, { cli: { parte: cli, quando: NOW, errore: null } })
+  }
+  const q = snapshot()
+  assert.deepEqual(q.progetti[0].agenti.filter((a) => a.nonLetto && a.stato === 'fermo').map((a) => a.terminale), ['term_review'])
+  for (const lista of [false, true]) {
+    const html = V.ufficio(q, NOW, { lista })
+    assert.equal((html.match(/class="esito-non-letto"/g) || []).length, lista ? 1 : 2)
+    assert.match(html, /aria-label="[^"]*Finished, unread/)
+  }
+  activity.unread = false
+  const aperto = snapshot()
+  for (const lista of [false, true]) assert.ok(!V.ufficio(aperto, NOW, { lista }).includes('esito-non-letto'))
 })
 
 test('choices, no bot picked: a click sends nothing; the panel copies the answer and opens the chat', async () => {
@@ -3199,4 +3269,48 @@ test('the card lists the sub-agents under their count, a few at most, in English
   assert.equal(typeof (ZH as any).stat.subMore, 'function')
   assert.match((ZH as any).stat.subMore(3), /3/)
   assert.notEqual((ZH as any).stat.subMore(3), T.stat.subMore(3))
+})
+
+test('Office checks only live pane identities and shows transient switch badges in both views', async () => {
+  const { accountMonitor } = await import('./accounts')
+  const V = await import('../panel/viste.js')
+  const q = quadro()
+  const agent = { ...q.progetti.flatMap(p => p.agenti)[0], nome: 'Test', agente: 'Codex', terminale: 'term_live', server: undefined }
+  q.progetti = [{ ...q.progetti[0], agenti: [agent] }]
+  let id = 'a'
+  let journal = ''
+  const pane = { provider: 'codex', paneKey: 'tab:leaf', incarnationId: 'one', accountId: 'a' }
+  const scan = accountMonitor({
+    ...finte().dip, profiloOrca: 'fake/',
+    leggiFile: async path => path.endsWith('jsonl') ? journal : JSON.stringify({ version: 1, generation: 'gen', panes: { pty: pane } }),
+    lancia: async (_, [cmd]) => JSON.stringify({ ok: true, result: cmd === 'account'
+      ? { codex: { activeAccountId: id, accounts: [{ id: 'a', email: 'first@example.com' }, { id: 'b', email: 'next@example.com' }] } }
+      : { terminals: [{ handle: 'term_live', ptyId: 'pty', incarnationId: 'one', tabId: 'tab', leafId: 'leaf' }] } })
+  })
+  const check = async (status?: string) => {
+    await scan(q, 'orca', true)
+    assert.deepEqual(q.account, JSON.parse(JSON.stringify(q.account)))
+    assert.equal(q.account?.term_live?.status, status)
+    for (const lista of [false, true]) {
+      const html = V.ufficio(q, NOW, { lista })
+      if (status === 'switching' || status === 'mismatch') assert.ok(html.includes('account-badge ' + status))
+      else assert.ok(!html.includes('account-badge'))
+      if (status === 'unknown') assert.match(html, /data-info="[^"]*Switch unverified/)
+    }
+  }
+  await check()
+  assert.equal(q.account?.term_live.email, 'first@example.com')
+  id = 'b'
+  await check('switching')
+  await check('mismatch')
+  journal = JSON.stringify(['gen', [['pty', null]]])
+  await check('unknown')
+  assert.equal(q.account?.term_live.email, undefined)
+  journal = JSON.stringify(['gen', [['pty', { ...pane, accountId: 'b' }]]])
+  await check()
+  assert.equal(q.account?.term_live.email, 'next@example.com')
+  pane.incarnationId = 'old'
+  journal = ''
+  await check()
+  assert.equal(q.account?.term_live.email, undefined)
 })

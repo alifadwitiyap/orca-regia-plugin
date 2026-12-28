@@ -197,6 +197,9 @@
       "kind": "agent:read"
     },
     {
+      "kind": "history:read"
+    },
+    {
       "kind": "agent:launch"
     },
     {

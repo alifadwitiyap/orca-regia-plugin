@@ -177,6 +177,7 @@ export type RegistroScelte = {
 }
 
 export type Dipendenze = {
+  profiloOrca?: string
   casa: string
   /** Su che macchina si cerca la CLI. Senza: quella vera. */
   posto?: Posto
@@ -260,6 +261,7 @@ export function cliDiWindows(
 
 export function dipendenzeVere(): Dipendenze {
   return {
+    profiloOrca: depositoOrca(homedir()).replace(/Local Storage[\\/]leveldb$/, ''),
     casa: homedir(),
     registro: EDIZIONE.registro,
     lingua: EDIZIONE.lingua,

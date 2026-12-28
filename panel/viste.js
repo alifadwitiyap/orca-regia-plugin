@@ -123,9 +123,9 @@ const doveVa = (b) => ({ percorso: b.percorso || null, terminale: b.terminale ||
 /** C'è dove andare: una cartella, un terminale, un bot di un server abbinato (la sua casa la trova il worker), o una chat di un bot. */
 const siApre = (b) => Boolean(b && (b.percorso || b.terminale || (b.bot && (b.server || b.chat))))
 /** Attributi di un elemento che, cliccato, porta Orca su una scheda o un terminale. */
-const apri = (bersaglio) =>
+const apri = (bersaglio, titolo = true) =>
   siApre(bersaglio)
-    ? ` data-apri="${e(JSON.stringify(doveVa(bersaglio)))}" title="${T.openInOrca}"`
+    ? ` data-apri="${e(JSON.stringify(doveVa(bersaglio)))}"${titolo ? ` title="${T.openInOrca}"` : ''}`
     : ''
 
 // ---------- interattività: in sola lettura, tranne le scelte della coda (data-scelta) ----------
@@ -316,9 +316,9 @@ export function schedaProva(q, ora, vista = {}) {
 
 // ---------- il tabellone: quanti agenti lavorano adesso, e di chi sono ----------
 /** I fornitori, nell'ordine in cui si leggono. `altri` raccoglie chi non si riconosce. */
-export const FORNITORI = [['claude', 'Claude'], ['openai', 'OpenAI'], ['grok', 'Grok'], ['gemini', 'Gemini'], ['altri', '']]
+export const FORNITORI = [['claude', 'Claude'], ['openai', 'OpenAI'], ['grok', 'Grok'], ['gemini', 'Gemini'], ['agy', 'Antigravity'], ['hermes', 'Hermes'], ['zcode', 'Zcode'], ['altri', '']]
 // «other» è una parola di `T`: si legge ogni volta, nella lingua scelta.
-Object.defineProperty(FORNITORI[4], 1, { get: () => T.tabellone.other, enumerable: true })
+Object.defineProperty(FORNITORI[FORNITORI.length - 1], 1, { get: () => T.tabellone.other, enumerable: true })
 /**
  * Di chi è un agente: prima dal modello (`opus-5-5`, `gpt-5`, `grok-4`, `gemini-2.5`), poi dal tipo di
  * agente («Claude Code», «Codex», «Grok», «Gemini»). Un bot o un worker è un agente come gli altri.
@@ -330,6 +330,9 @@ export function fornitoreDi(a) {
     if (/gpt|codex|openai|chatgpt|\bo[1-9]\b|\bo[1-9]-/.test(t)) return 'openai'
     if (/grok|xai/.test(t)) return 'grok'
     if (/gemini|google/.test(t)) return 'gemini'
+    if (/agy|antigravity/.test(t)) return 'agy'
+    if (/hermes/.test(t)) return 'hermes'
+    if (/zcode/.test(t)) return 'zcode'
     return ''
   }
   return riconosci(a.modello) || riconosci(a.agente) || 'altri'
@@ -337,7 +340,7 @@ export function fornitoreDi(a) {
 // ---------- i simboli dei fornitori ----------
 const NOME_FORNITORE = vive(() => Object.fromEntries(FORNITORI.map(([id, nome]) => [id, nome])))
 // I segni neutri: forme semplici, non marchi. Restano per chi non ha un segno suo in `marchi/elenco.js`.
-const NEUTRI = { claude: '<circle cx="6" cy="6" r="4.4"/>', openai: '<rect x="1.8" y="1.8" width="8.4" height="8.4"/>', grok: '<path d="M6 1 11 6 6 11 1 6z"/>', gemini: '<path d="M6 1.4 11 10.4H1z"/>', altri: '<circle class="vuoto" cx="6" cy="6" r="3.9"/>' }
+const NEUTRI = { claude: '<circle cx="6" cy="6" r="4.4"/>', openai: '<rect x="1.8" y="1.8" width="8.4" height="8.4"/>', grok: '<path d="M6 1 11 6 6 11 1 6z"/>', gemini: '<path d="M6 1.4 11 10.4H1z"/>', agy: '<path d="M6 1 11 6 6 11 1 6z"/>', hermes: '<circle cx="6" cy="6" r="4.4"/>', zcode: '<rect x="1.8" y="1.8" width="8.4" height="8.4"/>', altri: '<circle class="vuoto" cx="6" cy="6" r="3.9"/>' }
 /** I segni delle CLI si vedono, se il quadro non dice di no (`loghiFornitori`). */
 export const conLoghi = (q) => !q || q.loghiFornitori !== false
 /** La CLI di un agente: quella del fornitore, se il suo tipo è quello; un'altra, se ne usa il modello; vuoto, se non si sa. */
@@ -372,7 +375,7 @@ const cheCosa = (a, q) => {
 export function marchio(id, { vivo = false, dice = '', loghi = true, solo = false } = {}) {
   const m = loghi ? MARCHI[id] : null
   const nome = NOME_FORNITORE[id] || NOME_FORNITORE.altri, etichetta = e(dice || (m ? m.nome : nome))
-  if (m && m.file) return `<span class="marchio m-${id}${vivo ? ' vivo' : ''}" data-foto role="img" aria-label="${etichetta}" title="${etichetta}"><img src="./marchi/${m.file}" alt="" decoding="async"><span class="nome-m">${etichetta}</span></span>`
+  if (m && (m.file || m.url)) return `<span class="marchio m-${id}${vivo ? ' vivo' : ''}" data-foto role="img" aria-label="${etichetta}" title="${etichetta}"><img src="${m.url || `./marchi/${m.file}`}" alt="" decoding="async"><span class="nome-m">${etichetta}</span></span>`
   if (m) return `<span class="marchio m-${id} scritto${vivo ? ' vivo' : ''}" role="img" aria-label="${etichetta}" title="${etichetta}"><span class="segno-m" aria-hidden="true">${e(m.testo)}</span></span>`
   return `<span class="marchio neutro${solo ? ' solo' : ''}${vivo ? ' vivo' : ''}" role="img" aria-label="${etichetta}" title="${etichetta}"><svg viewBox="0 0 12 12" aria-hidden="true">${NEUTRI[id] || NEUTRI.altri}</svg><span class="nome-m">${e(nome)}</span></span>`
 }
@@ -1911,8 +1914,23 @@ const ramoAgente = (q, a, p) => {
   return s?.ramo || ''
 }
 const PESO = { 'aspetta te': 0, errore: 1, 'al lavoro': 2, finito: 3, fermo: 4 }
+const esitoNonLetto = (a) => a.nonLetto && !a.statoVecchio && !a.insieme && (a.stato === 'fermo' || a.stato === 'finito')
 /** La scheda di un agente: foto profilo, chi è e cosa fa, poi le statistiche. Chi è fermo l'ha più stretta. */
+function accountInfo(a, q) {
+  const entry = !a.server && a.terminale ? q?.account?.[a.terminale] : null
+  const { status, email, target } = entry || {}
+  const label = T.ufficio
+  const lines = [label.paneAccount + ': ' + (email || label.unavailable)]
+  if (status) lines.push(label[status])
+  if (target && (!email || status)) lines.push(label.target + ': ' + target)
+  const problem = status === 'mismatch' || status === 'unknown'
+  if (problem) lines.push(label.restartHint)
+  return { lines, status, hint: problem ? ' data-account-warning' : '', mark: { switching: '↻', mismatch: '×' }[status] }
+}
+
 function scrivania(a, ora, n = 0, fotoBot = new Map(), q = null, prove = null) {
+  const account = accountInfo(a, q)
+  const nonLetto = esitoNonLetto(a) ? T.ufficio.unreadCompletion : ''
   const k = a.insieme ? 'aspetta' : chiave(a.stato)
   const secondi = a.daSecondi ?? (a.da ? (ora - a.da) / 1000 : null)
   const da = (secondi === null ? dici(a.stato) : a.stato === 'al lavoro' ? T.ufficio.workingFor(durata(secondi)) : a.stato === 'aspetta te' ? T.ufficio.waitingFor(durata(secondi)) : T.ufficio.idleFor(durata(secondi))) + (a.statoVecchio ? ` · ${T.fermo.notUpdated}` : '')
@@ -1924,10 +1942,11 @@ function scrivania(a, ora, n = 0, fotoBot = new Map(), q = null, prove = null) {
   const relazioneHtml = relazione ? `<span class="relazione">${relazione.supervisor ? `${e(T.ufficio.supervisor)}: ${e(relazione.supervisor)}` : ''}${relazione.workers?.length ? `${relazione.supervisor ? ' · ' : ''}${e(T.ufficio.workers)}: ${relazione.workers.map(e).join(', ')}` : ''}</span>` : ''
   const fa = a.stato === 'aspetta te' && a.domanda ? a.domanda : a.dettaglio
   const chiudi = a.terminale ? ` data-close="${e(JSON.stringify({ terminale: a.terminale, ...(a.server ? { server: a.server } : {}) }))}" data-close-active="${viva ? '1' : '0'}"` : ''
-  return `<li class="${relazione?.supervisor ? 'worker-node' : 'supervisor-node'}"><button type="button" class="scrivania carta c-${k} ${k}${viva ? ' viva' : ' ferma'}${a.insieme ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}"${chiudi}${apri({ percorso: a.cartella, terminale: a.terminale, server: a.server })}>
+  return `<li class="${relazione?.supervisor ? 'worker-node' : 'supervisor-node'}"><button type="button" class="scrivania carta c-${k} ${k}${viva ? ' viva' : ' ferma'}${a.insieme ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}"${chiudi}${account.hint}${info(a.nome, account.lines, nonLetto, T.openInOrca)}${apri({ percorso: a.cartella, terminale: a.terminale, server: a.server }, false)}>
+    ${nonLetto ? `<span class="esito-non-letto" role="img" aria-label="${e(nonLetto)}"></span>` : ''}
     <span class="tag">${nn(n)} ${e(tipo)}${peran ? ` · ${e(peran)}` : a.ruolo ? ` · ${e(a.ruolo)}` : ''}</span>
     <span class="chi">${ritratto({ nome: a.nome, bot: a.bot, ...fotoBot.get(a.nome.toLowerCase()), ...cartDi(a, q), sbx: prove, ctx: ctxDi(a) })}
-      <span class="nome taglia">${suServer(a)}${e(nomeBreve(a))}</span>${numeroCtx(a)}
+      <span class="nome taglia">${account.mark ? `<span class="account-badge ${account.status}" aria-label="${e(T.ufficio[account.status])}">${account.mark}</span> ` : ''}${suServer(a)}${e(nomeBreve(a))}</span>${numeroCtx(a)}
       ${a.insieme ? `<span class="s taglia">${dueSegni(a.insieme)}</span>` : `<span class="s taglia">${segno(k)} <span class="da">${e(da)}</span></span>`}${suCosa(a, q)}
       ${fa ? `<span class="fa">${e(fa)}</span>` : ''}</span>
     ${q && q.fonti.motore.spento ? '' : statistiche(a, ora)}
@@ -1946,16 +1965,31 @@ export function ufficio(q, ora, vista = {}) {
   const fornitore = FORNITORI.some(([id]) => id === vista.fornitore) ? vista.fornitore : ''
   // Chi lavora e aspetta insieme lo porta scritto (`insieme`): resta nel filtro del suo stato, e si disegna coi due.
   const insieme = conInsieme(q)
-  const tutti = q.progetti.flatMap((p) => p.agenti).filter((a) => !fornitore || fornitoreDi(a) === fornitore)
-  const nomeFornitore = !fornitore ? '' : fornitore === 'altri' ? NOME_FORNITORE.altri : nomeCli(fornitore, tutti, conLoghi(q))
+  const agenti = q.progetti.flatMap((p) => p.agenti)
+  const tutti = agenti.filter((a) => !fornitore || fornitoreDi(a) === fornitore)
+  const filtriFornitore = FORNITORI.map(([id]) => {
+    const suoi = agenti.filter((a) => fornitoreDi(a) === id)
+    return { id, nome: id === 'altri' ? NOME_FORNITORE.altri : nomeCli(id, suoi, conLoghi(q)), n: suoi.length }
+  }).filter((x) => x.n)
   const conta = (s) => tutti.filter((a) => a.stato === s).length
   const stati = ['al lavoro', 'aspetta te', 'errore', 'finito', 'fermo'].filter(conta)
   const ordine = (x, y) => (PESO[x.stato] ?? 9) - (PESO[y.stato] ?? 9) || (x.daSecondi ?? 0) - (y.daSecondi ?? 0)
   const progetti = stanzePerTeam(q)
   const attivo = q.workspaceAttivo
-  const stanzaAttiva = (p) => Boolean(attivo && (p.nome === attivo.nome || p.daStanza === attivo.nome || p.schede.includes(attivo.nome) || q.schede.some((s) => s.progetto === (p.daStanza || p.nome) && (s.nome === attivo.nome || (attivo.ramo && s.ramo === attivo.ramo)))))
+  const schedeLocali = (q.schede || []).filter((s) => !s.server)
+  const schedaAttiva = attivo && (
+    schedeLocali.find((s) => attivo.id && s.workspaceId === attivo.id) ||
+    schedeLocali.find((s) => attivo.percorso && s.percorso === attivo.percorso)
+  )
+  const percorsoAttivo = schedaAttiva?.percorso || attivo?.percorso
+  const stanzeCandidate = !attivo ? [] : progetti.filter((p) => {
+    if (schedaAttiva) return (p.daStanza || p.nome) === schedaAttiva.progetto && p.schede.includes(schedaAttiva.nome)
+    if (percorsoAttivo) return p.agenti.some((a) => !a.server && a.cartella === percorsoAttivo)
+    return Boolean(attivo.nome && (p.nome === attivo.nome || p.schede.includes(attivo.nome)))
+  })
+  const corrente = stanzeCandidate.length === 1 ? stanzeCandidate[0] : null
   const piene = progetti
-    .map((p) => ({ ...p, tutti: p.agenti.length, attivo: stanzaAttiva(p), agenti: p.agenti.filter((a) => (!filtro || a.stato === filtro) && (!fornitore || fornitoreDi(a) === fornitore)).sort(ordine).map((a) => ({ ...insieme(a), chiave: chiaveAgente(a, p.daStanza || p.nome) })) }))
+    .map((p) => ({ ...p, tutti: p.agenti.length, attivo: p === corrente, agenti: p.agenti.filter((a) => (!filtro || a.stato === filtro) && (!fornitore || fornitoreDi(a) === fornitore)).sort(ordine).map((a) => ({ ...insieme(a), chiave: chiaveAgente(a, p.daStanza || p.nome) })) }))
     .filter((p) => p.agenti.length)
     .sort((x, y) => ordine(x.agenti[0], y.agenti[0]))
   const vuote = progetti.filter((p) => !p.agenti.length)
@@ -1963,7 +1997,8 @@ export function ufficio(q, ora, vista = {}) {
   const nota = q.fonti.motore.spento
     ? T.ufficio.notes.cliOff[q.fonti.ufficioDa] || ''
     : q.fonti.ufficioDa === 'cli' && q.fonti.motore.ultimi ? T.ufficio.notes.cliWithLast : (T.ufficio.notes.full[q.fonti.ufficioDa] || '') + (q.fonti.ufficioDa === 'motore' && CTX.presente(q) ? T.contesto.officeNote : '')
-  const filtri = `<div class="filtri legenda"><button type="button" data-filtro-stato="" aria-pressed="${!filtro}"><i></i>${T.coda.all} <b>${tutti.length}</b></button>${fornitore ? `<button type="button" class="c-menta" data-vista="ufficio" data-stato="${e(filtro)}" data-fornitore="" aria-pressed="true" aria-label="${e(T.ufficio.onlyAria(nomeFornitore))}">${marchio(fornitore, { loghi: conLoghi(q), dice: nomeFornitore })}${T.ufficio.only}</button>` : ''}${stati.map((s) => `<button type="button" class="c-${chiave(s)}" data-filtro-stato="${s}" aria-pressed="${filtro === s}"><i></i>${dici(s)} <b>${conta(s)}</b></button>`).join('')}</div>`
+  const providerFiltri = filtriFornitore.length ? `<div class="filtri legenda filtri-provider" role="group" aria-label="${e(T.ufficio.providers)}">${filtriFornitore.map((x) => `<button type="button" class="c-menta" data-vista="ufficio" data-stato="${e(filtro)}" data-fornitore="${x.id === fornitore ? '' : x.id}" aria-pressed="${fornitore === x.id}" aria-label="${e(x.nome)}"><span aria-hidden="true">${marchio(x.id, { solo: true, dice: x.nome, loghi: conLoghi(q) })}</span><b>${x.n}</b></button>`).join('')}</div>` : ''
+  const filtri = `<div class="filtri legenda filtri-stato"><button type="button" data-filtro-stato="" aria-pressed="${!filtro}"><i></i>${T.coda.all} <b>${tutti.length}</b></button>${stati.map((s) => `<button type="button" class="c-${chiave(s)}" data-filtro-stato="${s}" aria-pressed="${filtro === s}"><i></i>${dici(s)} <b>${conta(s)}</b></button>`).join('')}</div>${providerFiltri}`
   const modo = `<div class="modo-ufficio" role="group" aria-label="${T.ufficio.howToShow}"><button type="button" data-ufficio-lista="" data-k="modo:mappa" aria-pressed="${!vista.lista}">${T.ufficio.map}</button><button type="button" data-ufficio-lista="1" data-k="modo:lista" aria-pressed="${Boolean(vista.lista)}">${T.ufficio.list}</button></div>`
   const sbx = inSandbox(q), conSandbox = sbx.presente && (sbx.vive.length || sbx.finite.length)
   const relazioni = new Map()
@@ -1996,8 +2031,7 @@ export function ufficio(q, ora, vista = {}) {
   const cercaStanza = vista.cercaStanza ?? ''
   const queryStanza = cercaStanza.trim().toLowerCase()
   const trovate = queryStanza ? vuote.filter((p) => p.nome.toLowerCase().includes(queryStanza)) : vuote
-  const spazioInOffice = Boolean(attivo && progetti.some(stanzaAttiva))
-  const statoSpazio = attivo && !spazioInOffice ? `<p class="spazio-attivo" role="status"><i></i>${e(T.ufficio.currentWorkspace)} · ${e(attivo.nome || attivo.ramo)}<span>${e(T.ufficio.workspaceNotInOffice)}</span></p>` : ''
+  const statoSpazio = attivo && !corrente ? `<p class="spazio-attivo" role="status"><i></i>${e(T.ufficio.currentWorkspace)} · ${e(attivo.nome || attivo.ramo)}<span>${e(T.ufficio.workspaceNotInOffice)}</span></p>` : ''
   const vuoteHtml = vuote.length
     ? `<details class="vuote-dropdown"><summary>${T.ufficio.emptyRooms} <small class="num">${vuote.length}</small></summary>
     <input type="search" class="cerca-stanza" data-k="cerca-stanza" maxlength="120" aria-label="${e(T.ufficio.searchEmptyRooms)}" placeholder="${e(T.ufficio.searchEmptyRooms)}" value="${e(cercaStanza)}">
@@ -2007,15 +2041,23 @@ export function ufficio(q, ora, vista = {}) {
       return p.schede.length ? `<button type="button" class="etichetta" data-stanza="${dati}" data-k="stanza:${e(p.nome)}">${testo}</button>` : `<span class="etichetta">${testo}</span>`
     }).join('')}</div><p class="stanza-nessuna" role="status">${trovate.length ? '' : T.ufficio.noMatchingRooms}</p>${comeSiLegge(help)}</details>`
     : ''
+  const cercaUltime = vista.cercaUltime ?? ''
+  const queryUltime = cercaUltime.trim().toLowerCase()
+  const ultime = (vista.ultime ?? []).filter((p) => p.nome.toLowerCase().includes(queryUltime))
+  const ultimiHtml = `<details id="ultime" class="vuote-dropdown"><summary>${T.ufficio.lastOpened}</summary>
+    <input type="search" class="cerca-stanza" data-k="cerca-ultime" maxlength="120" aria-label="${e(T.ufficio.searchRecentProjects)}" placeholder="${e(T.ufficio.searchRecentProjects)}" value="${e(cercaUltime)}">
+    ${ultime.length ? ultime.map((p) => `<fieldset class="stanza"><legend>${e(p.nome)}</legend>
+      <div class="vuote">${p.sessioni.map((s) => `<button type="button" class="etichetta" data-riprendi="${e(s.id)}" data-k="riprendi:${e(s.id)}" title="${e(s.titolo || s.workspace)}">${e(s.titolo || s.workspace)} · ${e(s.workspace)}${s.quando === null ? '' : ` · ${e(new Date(s.quando).toLocaleString())}`}</button>`).join('')}</div>
+    </fieldset>`).join('') : `<p class="niente" role="status">${vista.ultimeErrore ? T.ufficio.lastOpenedUnavailable : vista.ultime?.length ? T.ufficio.noMatchingProjects : vista.ultime ? T.ufficio.lastOpenedEmpty : T.ufficio.lastOpenedLoading}</p>`}</details>`
   if (vista.lista) {
     return `${filtri}${modo}
-    ${statoSpazio}<div class="uffici">${conSandbox ? `<fieldset class="stanza recinto"><legend><span class="t">${lucchetto()}${T.sandbox.room}</span> <span>${sbx.vive.length ? T.sandbox.nRunning(sbx.vive.length) : T.sandbox.nobody}${sbx.bloccati ? `, ${T.sandbox.blockedN(sbx.bloccati)}` : ''}</span></legend><ul class="prove">${[...sbx.vive, ...sbx.finite].map((p) => rigaProva(p, ora, vista.prova)).join('')}</ul></fieldset>` : ''}${piene.map((p, i) => `<fieldset class="stanza${stanzaAttiva(p) ? ' corrente' : ''}"><legend><span class="t">${nn(i)} ${e(p.nome)}</span> <span>${plurale(p.tutti, ...T.n.agent)}, ${plurale(p.schede.length, ...T.n.tab)}</span></legend><ul class="scrivanie">${agentiConAlbero(p.agenti).map((a, j) => scrivania(a, ora, j, fotoBot, q, sbx.perAgente.get(a.chiave))).join('')}</ul></fieldset>`).join('') || (conSandbox ? '' : `<p class="niente">${T.ufficio.noAgents}</p>`)}</div>
-    ${vuoteHtml}
+    ${statoSpazio}<div class="uffici">${conSandbox ? `<fieldset class="stanza recinto"><legend><span class="t">${lucchetto()}${T.sandbox.room}</span> <span>${sbx.vive.length ? T.sandbox.nRunning(sbx.vive.length) : T.sandbox.nobody}${sbx.bloccati ? `, ${T.sandbox.blockedN(sbx.bloccati)}` : ''}</span></legend><ul class="prove">${[...sbx.vive, ...sbx.finite].map((p) => rigaProva(p, ora, vista.prova)).join('')}</ul></fieldset>` : ''}${piene.map((p, i) => { const corrente = p.attivo; return `<fieldset class="stanza${corrente ? ' corrente' : ''}"><legend><span class="t">${nn(i)} ${e(p.nome)}</span>${corrente ? `<span class="workspace-current" role="img" aria-label="${e(T.ufficio.currentWorkspace)}" title="${e(T.ufficio.currentWorkspace)}">●</span>` : ''} <span>${plurale(p.tutti, ...T.n.agent)}, ${plurale(p.schede.length, ...T.n.tab)}</span></legend><ul class="scrivanie">${agentiConAlbero(p.agenti).map((a, j) => scrivania(a, ora, j, fotoBot, q, sbx.perAgente.get(a.chiave))).join('')}</ul></fieldset>` }).join('') || (conSandbox ? '' : `<p class="niente">${T.ufficio.noAgents}</p>`)}</div>
+    ${vuoteHtml}${ultimiHtml}
     ${vuote.length ? '' : comeSiLegge(help)}`
   }
   const stanze = piene.map((p) => {
     const agenti = [...p.agenti].sort((a, b) => ramoAgente(q, a, p).localeCompare(ramoAgente(q, b, p)) || ordine(a, b))
-    return { nome: p.nome, daStanza: p.daStanza || p.nome, schede: p.schede.length, attivo: stanzaAttiva(p), agenti: agenti.map((a) => ({ ...a, _ramo: ramoAgente(q, a, p), chiave: chiaveAgente(a, p.daStanza || p.nome) })) }
+    return { nome: p.nome, daStanza: p.daStanza || p.nome, schede: p.schede.length, attivo: p.attivo, agenti: agenti.map((a) => ({ ...a, _ramo: ramoAgente(q, a, p), chiave: chiaveAgente(a, p.daStanza || p.nome) })) }
   }).sort((x, y) => postoStanza(x.nome) - postoStanza(y.nome) || x.nome.localeCompare(y.nome))
   // Chi è appena uscito resta un attimo nella sua stanza, per andarsene con la sua animazione.
   for (const u of vista.partiti || []) {
@@ -2046,7 +2088,7 @@ export function ufficio(q, ora, vista = {}) {
     for (const p of sbx.sciolte) dentro.push({ nome: p.bot || NOME_PROGRAMMA[p.agente] || p.agente || p.nome, bot: false, stato: 'al lavoro', dettaglio: p.comando, daSecondi: p.secondi, agente: NOME_PROGRAMMA[p.agente] || p.agente, terminale: null, cartella: '', subAttivi: 0, chiave: 'prova:' + p.id, ospite: true, sbx: [p] })
     stanze.unshift({ nome: T.sandbox.room, recinto: true, schede: 0, agenti: dentro, vive: sbx.vive, finite: sbx.finite.slice(0, 2) })
   }
-  if (!stanze.length) return `${filtri}${modo}<p class="niente">${T.ufficio.noAgents}</p>${vuoteHtml}`
+  if (!stanze.length) return `${filtri}${modo}<p class="niente">${T.ufficio.noAgents}</p>${vuoteHtml}${ultimiHtml}`
   const scelto = vista.scelto ? stanze.flatMap((x) => x.agenti.map((a) => ({ a, stanza: x.recinto ? a.casaSua : x.nome }))).find((x) => x.a.chiave === vista.scelto && !x.a.esce && !x.a.ospite) : null
   const dati = { q, ora, fotoBot, ...rapportiOffice, entrati: vista.entrati || [], passati: vista.passati || [], scelto: scelto ? scelto.a.chiave : '', prova: vista.prova || '' }
   return `${filtri}${modo}
@@ -2060,7 +2102,7 @@ export function ufficio(q, ora, vista = {}) {
       <span class="c-lavoro"><i class="filo spesso"></i>${T.ufficio.legend.messages}</span>${conSandbox ? `\n      <span class="c-menta"><i class="pip-l rete"></i>${T.sandbox.legend}</span>` : ''}
     </div>
     ${scelto ? schedaAgente(scelto.a, scelto.stanza, dati) : `<p class="come muto">${T.ufficio.clickAvatar}</p>`}
-    ${vuoteHtml}
+    ${vuoteHtml}${ultimiHtml}
     ${vuote.length ? '' : comeSiLegge(`${T.ufficio.mapHelp}${conSandbox ? ' ' + T.sandbox.help : ''} ${nota}`)}`
 }
 
@@ -2185,6 +2227,8 @@ function avatarVivo(p, dati) {
 }
 function avatar(p, stanza, id, dati) {
   const { a, x, y, lato: s } = p
+  const nonLetto = !a.esce && esitoNonLetto(a) ? T.ufficio.unreadCompletion : ''
+  const esito = nonLetto ? `<circle class="esito-non-letto" cx="${x + 1}" cy="${y + 1}" r="4" aria-hidden="true"/>` : ''
   const ruolo = a.bot ? 'supervisor' : a.ruolo === 'worker' ? 'worker' : ''
   const agente = !a.esce && !a.ospite ? dati.chiaveDi(a, a.chiave) : ''
   const rapporto = dati.rapporti.get(agente), supervisor = rapporto?.worker ? rapporto : null
@@ -2207,6 +2251,8 @@ function avatar(p, stanza, id, dati) {
   const nome = p.seduto ? `<text class="chi" x="${cx}" y="${y + s + 10}" text-anchor="middle">${e(tronca(nomeBreve(a), 9))}</text>${ctx ? CTX.numeroAvatar(ctx, cx, y + s + 19) : ''}` : ''
   const secondi = a.daSecondi ?? (a.da ? (dati.ora - a.da) / 1000 : null)
   const tipo = a.bot ? T.bot.tag : a.agente || T.ufficio.agent
+  const providerId = fornitoreDi(a)
+  const providerName = a.agente || a.modello ? (providerId === 'altri' ? a.agente : nomeCli(providerId, [a], conLoghi(dati.q))) : ''
   // Su un server abbinato: il segno sull'angolo in basso a sinistra, su un fondo suo (in basso a destra sta il lucchetto).
   const altrove = nomeServer(a) && !a.esce ? `<g class="srv-m"><rect x="${x - 5}" y="${y + s - 6}" width="11" height="11"/>${suServerSvg(nomeServer(a), x - 3.5, y + s - 4.5, 8)}</g>` : ''
   // Nella sandbox: il lucchetto sull'angolo, che si preme e apre la prova (col numero dei tentativi bloccati).
@@ -2214,7 +2260,9 @@ function avatar(p, stanza, id, dati) {
   const bloccati = prove ? prove.reduce((n, pr) => n + pr.bloccati, 0) : 0
   // Su cosa gira (models.js) entra nel fumetto solo con un modello o uno sforzo: la piattaforma da sola è già nella prima riga.
   const peran = a.bot ? T.ufficio.supervisor : a.ruolo === 'worker' ? T.ufficio.workers : tipo
-  const dice = [`${a.nome} · ${peran}`, ramo ? `branch: ${ramo}` : '', nomeServer(a) ? T.server.livesOn(nomeServer(a)) : '', a.esce || a.ospite || !(a.modello || a.sforzo) ? '' : suCosaInfo(a, dati.q), a.esce ? T.figlio.gone : ins ? T.stato.both(ins.lavora, ins.aspetta) : `${dici(a.stato)}${secondi === null ? '' : T.tempo.forDur(durata(secondi))}`, pv ? T.sandbox.hover(pv.comando || pv.nome, bloccati) : '', a.stato === 'aspetta te' && a.domanda ? a.domanda : pv ? '' : a.dettaglio, ctx ? CTX.riga1(ctx, a) : '', a.subAttivi ? (a.vecchio !== undefined ? T.fermo.subsThen(plurale(a.subAttivi, ...T.n.subAgent)) : plurale(a.subAttivi, ...T.n.subAgentWorking)) : '', a.vecchio !== undefined && !a.esce ? T.fermo.avatar(Boolean(a.statoVecchio), oraDi(a.vecchio)) : '', a.terminale ? T.ufficio.ctrlClose : '', a.esce ? '' : a.ospite ? T.sandbox.clickRun : pv ? T.sandbox.clickCardOrLock : T.hover.itsCard]
+  const account = accountInfo(a, dati.q)
+  const badge = account.mark && !a.esce ? `<g class="account-badge ${account.status}" transform="translate(${cx} ${y+s-2})" pointer-events="none"><circle r="5.5"/><text text-anchor="middle" y="3.2">${account.mark}</text></g>` : ''
+  const dice = [`${a.nome} · ${peran}`, ...account.lines, providerName && providerName.toLowerCase() !== String(peran).toLowerCase() ? providerName : '', ramo ? `branch: ${ramo}` : '', nomeServer(a) ? T.server.livesOn(nomeServer(a)) : '', a.esce || a.ospite || !(a.modello || a.sforzo) ? '' : suCosaInfo(a, dati.q), a.esce ? T.figlio.gone : ins ? T.stato.both(ins.lavora, ins.aspetta) : `${dici(a.stato)}${secondi === null ? '' : T.tempo.forDur(durata(secondi))}`, pv ? T.sandbox.hover(pv.comando || pv.nome, bloccati) : '', a.stato === 'aspetta te' && a.domanda ? a.domanda : pv ? '' : a.dettaglio, ctx ? CTX.riga1(ctx, a) : '', a.subAttivi ? (a.vecchio !== undefined ? T.fermo.subsThen(plurale(a.subAttivi, ...T.n.subAgent)) : plurale(a.subAttivi, ...T.n.subAgentWorking)) : '', a.vecchio !== undefined && !a.esce ? T.fermo.avatar(Boolean(a.statoVecchio), oraDi(a.vecchio)) : '', a.terminale ? T.ufficio.ctrlClose : '', a.esce ? '' : a.ospite ? T.sandbox.clickRun : pv ? T.sandbox.clickCardOrLock : a.terminale ? T.ufficio.openTerminal : T.hover.itsCard]
   const mossa = mossaDi(a, dati)
   const presa = `<rect class="presa" x="${x - 3}" y="${y - (p.seduto ? 15 : 2)}" width="${s + 6}" height="${s + (p.seduto ? 28 : 4)}"/>`
   const lucch = pv ? `<g class="lucch-m${bloccati ? ' blk' : ''}" data-prova="${e(pv.id)}"><rect x="${x + s - 6}" y="${y + s - 7}" width="12" height="12"/>${lucchetto(` x="${x + s - 4}" y="${y + s - 5}" width="8" height="8"`)}<rect class="lampo-b" data-blocchi="${e(pv.id)}" x="${x + s - 6}" y="${y + s - 7}" width="12" height="12"/></g>` : ''
@@ -2222,11 +2270,13 @@ function avatar(p, stanza, id, dati) {
   const diretto = a.terminale ? (() => {
     const bersaglio = JSON.stringify({ percorso: a.cartella || null, terminale: a.terminale, ...(a.server ? { server: a.server } : {}) })
     const chiudi = JSON.stringify({ terminale: a.terminale, ...(a.server ? { server: a.server } : {}) })
-    return ` data-apri="${e(bersaglio)}" data-close="${e(chiudi)}" data-close-active="${viva ? '1' : '0'}"${premibile('av:' + a.chiave, T.ufficio.openTerminal)} title="${e(`${T.ufficio.openTerminal} · ${T.ufficio.ctrlClose}`)}"`
+    return ` data-apri="${e(bersaglio)}" data-close="${e(chiudi)}" data-close-active="${viva ? '1' : '0'}"${premibile('av:' + a.chiave, [T.ufficio.openTerminal, ...account.lines, nonLetto].filter(Boolean).join(' · '))}`
   })() : ''
-  const cosaApre = a.ospite ? ` data-prova="${e(pv.id)}"${premibile('av:' + a.chiave, T.sandbox.guestAria(a.nome))}` : diretto || ` data-scegli="${e(a.chiave)}"${premibile('av:' + a.chiave, T.ufficio.avatarAria(a.nome, tipo, ins ? T.stato.both(ins.lavora, ins.aspetta) : dici(a.stato), stanza.nome))}`
+  const statoAria = nonLetto || (ins ? T.stato.both(ins.lavora, ins.aspetta) : dici(a.stato))
+  const cosaApre = a.ospite ? ` data-prova="${e(pv.id)}"${premibile('av:' + a.chiave, T.sandbox.guestAria(a.nome))}` : diretto || ` data-scegli="${e(a.chiave)}"${premibile('av:' + a.chiave, T.ufficio.avatarAria(a.nome, tipo, statoAria, stanza.nome))}`
   if (supervisor) dice.splice(1, 0, T.gerarchia.treeReportsTo(supervisor.nome))
-  return `<g class="avatar c-${k}${ruolo ? ` ${ruolo}` : ''}${viva ? ' viva' : ' quieta'}${ins ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}${mossa}${dati.scelto === a.chiave ? ' scelto' : ''}"${a.esce ? ' aria-hidden="true"' : cosaApre}${report}${info(dice)}>${tavolo}<rect class="sfondo" x="${x}" y="${y}" width="${s}" height="${s}"/>${faccia}<rect class="anello" x="${x}" y="${y}" width="${s}" height="${s}"/>${ruoloMark}${metro}${altrove}${nuvola}${sub}${nome}${presa}${lucch}</g>`
+  if (nonLetto) dice.splice(1, 0, nonLetto)
+  return `<g class="avatar c-${k}${ruolo ? ` ${ruolo}` : ''}${viva ? ' viva' : ' quieta'}${ins ? ' anche-lavoro' : ''}${a.statoVecchio ? ' stato-vecchio' : ''}${mossa}${dati.scelto === a.chiave ? ' scelto' : ''}"${a.esce ? ' aria-hidden="true"' : cosaApre}${report}${account.hint}${info(dice)}>${tavolo}<rect class="sfondo" x="${x}" y="${y}" width="${s}" height="${s}"/>${faccia}<rect class="anello" x="${x}" y="${y}" width="${s}" height="${s}"/>${ruoloMark}${metro}${altrove}${nuvola}${sub}${nome}${badge}${esito}${presa}${lucch}</g>`
 }
 
 /**

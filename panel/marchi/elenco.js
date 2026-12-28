@@ -9,11 +9,15 @@
 //   - Gemini CLI: Google licenses its brand features only after it approves a permission request. Its
 //     icon is not here.
 export const MARCHI = {
-  // Codex CLI has no mascot or icon of its own: its mark is the «>_» of its start screen, two plain characters.
-  openai: { nome: 'Codex', cosa: 'the Codex CLI prompt', testo: '>_' },
+  // Keep the Codex icon identical to Orca's built-in AgentIcon glyph.
+  openai: { nome: 'Codex', cosa: 'the Codex CLI icon', file: 'codex.svg' },
   // Grok CLI has no mascot: the mark its start screen draws in braille characters, dot by dot.
-  grok: { nome: 'Grok CLI', cosa: 'the Grok CLI mark', file: 'grok-cli.svg' }
+  grok: { nome: 'Grok CLI', cosa: 'the Grok CLI mark', file: 'grok-cli.svg' },
+  // These are the favicon results Orca's AgentIcon resolves for the catalog providers.
+  agy: { nome: 'Antigravity', cosa: 'the Antigravity provider', file: 'agy.png' },
+  hermes: { nome: 'Hermes', cosa: 'the Hermes provider', file: 'hermes.png' },
+  zcode: { nome: 'Zcode', cosa: 'the Zcode provider', file: 'zcode.png' }
 }
 
 // The names of the vendors' own CLIs, written in plain text next to a neutral shape when an agent is known to run one.
-export const NOMI_CLI = { claude: 'Claude Code', openai: 'Codex', grok: 'Grok CLI', gemini: 'Gemini CLI' }
+export const NOMI_CLI = { claude: 'Claude Code', openai: 'Codex', grok: 'Grok CLI', gemini: 'Gemini CLI', agy: 'Antigravity', hermes: 'Hermes', zcode: 'Zcode' }

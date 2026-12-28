@@ -10,6 +10,7 @@ export type AgenteScheda = {
   da: number | null
   worker: boolean
   terminale: string | null
+  nonLetto?: boolean
   /** Il modello, com'è in `orchestration worker-list` (`claude-opus-5-5`). Assente: non si sa. */
   modello?: string
   /** Lo sforzo con cui Orca l'ha avviato, da `orchestration worker-show` (`xhigh`). Assente: non si sa. */
@@ -20,6 +21,7 @@ export type Scheda = {
   progetto: string
   nome: string
   percorso: string
+  workspaceId?: string
   /** Il server abbinato su cui sta la scheda, per come lo si chiede (`--environment`). Senza: questo computer. */
   server?: string
   tipo: 'worktree' | 'cartella'
@@ -240,6 +242,8 @@ export type Agente = {
   vecchio?: number
   /** Anche lo stato è l'ultimo del file di stato: nessun'altra fonte vede questo agente (non ha un terminale di Orca). */
   statoVecchio?: boolean
+  /** Orca segnala una conclusione che non è stata ancora vista. */
+  nonLetto?: boolean
   /** La chat è stata letta da quel server abbinato. Senza: questo computer. */
   server?: string
   /** Di una sessione di un bot, come la chiama il file di stato: è così che si riconosce la Home. L'avatar dell'Office non la porta. */
@@ -479,6 +483,7 @@ export type EsitoRegola = { bot: string; nome: string; stato: 'inviata' | 'gia' 
 export type AnteprimaRegole = { impronta: string; regole: RegolaPerBot[] }
 
 export type Quadro = {
+  account?: Record<string, { email?: string; target?: string; status?: 'switching' | 'mismatch' | 'unknown' }>
   /** Quando è cominciato il giro che ha fatto questo quadro. */
   quando: number
   /**
@@ -548,6 +553,11 @@ export type Quadro = {
   zone: { percorso: string; agenti: { agente: string; progetto: string; stato: string }[] }[]
 }
 
+export type UltimoProgetto = {
+  nome: string
+  sessioni: { id: string; titolo: string; workspace: string; quando: number | null }[]
+}
+
 declare module 'orca' {
   interface PluginRequests {
     /** L'ultimo quadro; il primo giro parte se non ce n'è ancora uno. */
@@ -561,6 +571,8 @@ declare module 'orca' {
       input: { progetto: string; schede: string[]; workspace?: string }
       output: { aperto: boolean; motivo?: string; opzioni?: { id: string; nome: string; dettaglio: string }[] }
     }
+    'regia.ultime.leggi': { output: UltimoProgetto[] }
+    'regia.ultime.riprendi': { input: { id: string; confermato: true }; output: { aperto: boolean; motivo?: string } }
     'regia.agenteStanza': {
       input: { agente?: string }
       output: { agente: string; agenti: { id: string; nome: string }[]; motivo?: string }

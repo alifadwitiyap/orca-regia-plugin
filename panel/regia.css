@@ -107,7 +107,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .chi-dove { grid-area: d; color: var(--tenue); font-size: 10.5px; }
 .chi-fa { grid-area: a; color: var(--testo2); }
 
-/* I segni dei fornitori. Dove le regole del marchio lo permettono, il segno della CLI (il «>_» di Codex, il
+/* I segni dei fornitori. Dove le regole del marchio lo permettono, il segno della CLI (l'icona di Codex, il
    segno di Grok CLI), mostrato com'è: mai deformato (larghezza e altezza scritte, `object-fit: contain`).
    Gli altri: forme semplici disegnate qui, col nome accanto. Quando il fornitore ha agenti al lavoro il
    segno respira con `scale()` (uguale sui due assi) e opacità; con prefers-reduced-motion resta fermo. */
@@ -116,7 +116,8 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 /* Il segno di Grok CLI è bianco, come nel terminale; sulla carta chiara è nero (la versione monocromatica scura):
    --inverti è `invert(1)` nei colori chiari. */
 .marchio.m-grok img { filter: var(--inverti, none); }
-/* Il «>_» di Codex CLI: caratteri del terminale, come li scrive la CLI, nel carattere a spaziatura fissa. */
+.marchio.m-openai img { filter: var(--inverti, none); }
+/* L'icona di Codex usa il path SVG incorporato nell'AgentIcon di Orca. */
 .marchio .segno-m { display: inline-block; font: 700 calc(var(--m, 14px) * 0.86)/1 var(--mono); color: var(--testo); white-space: nowrap; }
 .marchio svg { width: calc(var(--m, 14px) * 0.72); height: calc(var(--m, 14px) * 0.72); display: block; fill: currentColor; }
 .marchio svg .vuoto { fill: none; stroke: currentColor; stroke-width: 1.4; }
@@ -640,6 +641,7 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .stanza legend { padding: 0 6px; display: flex; gap: 8px; align-items: baseline; max-width: 100%; min-width: 0; }
 .stanza legend .t { color: var(--testo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .stanza legend span + span { font-size: 11px; color: var(--tenue); white-space: nowrap; }
+.stanza legend .workspace-current { color: var(--menta); font-size: 12px; line-height: 1; }
 .scrivanie { display: grid; gap: 18px 10px; grid-template-columns: 1fr; }
 .scrivanie li { min-width: 0; display: grid; }
 .scrivanie li.worker-node { margin-left: 22px; position: relative; }
@@ -653,6 +655,7 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .carta:hover { transform: translateY(-2px); color: var(--testo); }
 .carta.viva { box-shadow: 0 0 0 1px var(--c) inset, 0 0 20px -5px var(--c); }
 .carta.ferma { opacity: 0.72; }
+.scrivania .esito-non-letto { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--verde); }
 .carta .nome { font-size: 13.5px; font-weight: 700; color: var(--testo); }
 .carta .s { font-size: 11px; color: var(--c); }
 .carta .s .segno { color: inherit; }
@@ -731,6 +734,8 @@ i.pezzo > i { position: absolute; top: 0; bottom: 0; }
 .avatar .worker-mark { fill: var(--blu); stroke: var(--sup); stroke-width: 1; }
 .avatar.viva .anello { stroke-width: 2; filter: drop-shadow(0 0 4px var(--c)); }
 .avatar.quieta { opacity: 0.62; }
+.avatar:has(.esito-non-letto), .scrivania:has(.esito-non-letto) { opacity: 1; }
+.avatar .esito-non-letto { fill: var(--verde); stroke: var(--sup); stroke-width: 1.25; pointer-events: none; }
 .avatar.quieta .anello { stroke-width: 1; }
 .avatar .volto { fill: var(--menta); shape-rendering: crispEdges; }
 .avatar .volto .o { fill: var(--menta2); }
@@ -1195,3 +1200,8 @@ button.fin:hover { background: var(--pan2); }
 .nodo .ruolo.anche, .nodo.acceso .ruolo.anche { fill: var(--blu); font-weight: 600; }
 .avatar.anche-lavoro .schermo { fill: var(--blu); filter: drop-shadow(0 0 3px var(--blu)); }
 .pip-l.anche-l { box-shadow: -3px 0 0 var(--blu); margin-left: 3px; }
+.account-badge.switching { --badge: var(--blu); }
+.account-badge.mismatch { --badge: var(--rosso); }
+.account-badge circle { fill: var(--badge); stroke: var(--sup); }
+.account-badge text { fill: var(--sup); font: bold 10px var(--mono); }
+.scrivania .account-badge { display: inline-block; color: var(--sup); background: var(--badge); border-radius: 50%; text-align: center; width: 1.2em; line-height: 1.2; }
